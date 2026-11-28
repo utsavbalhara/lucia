@@ -67,6 +67,13 @@ pub struct Switch {
 /// Every lucia switch.
 pub const SWITCHES: &[Switch] = &[
     Switch {
+        var: "VICTORY_UNDERWATER_WAVE32",
+        group: None,
+        default: None,
+        shader: true,
+        what: "the underwater transmission programs translate on 32-lane hosts again (black or missing water underwater; foxhound pull request #16 by JokerAttack)",
+    },
+    Switch {
         var: "VICTORY_TEARING",
         group: Some((Group::Cpu, "1")),
         default: None,
