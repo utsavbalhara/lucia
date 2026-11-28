@@ -115,6 +115,7 @@ if (-not $NoPrepare) {
         $notOfShaders = @(
             'VICTORY_LUCIA',
             'VICTORY_ALLOCATOR_TRIM',
+            'VICTORY_BUDGET_PACK',
             'VICTORY_DSP_CONVOLVE',
             'VICTORY_DUALSENSE',
             'VICTORY_FRAME_SPREAD',
