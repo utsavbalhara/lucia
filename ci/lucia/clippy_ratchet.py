@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Clippy ratchet for lucia.
 
-foxhound 0.2.0-pre.4 does not pass its own `cargo clippy -- -D warnings` on the
+foxhound (pre.4 and pre.5) does not pass its own `cargo clippy -- -D warnings` on the
 pinned toolchain (rustc 1.98.1: about 25 lints in each build). lucia leaves
 foxhound's code as it is, so its CI fails only when a change ADDS a warning:
 the count of each (file, lint) pair may not go up from the baseline.

@@ -27,7 +27,7 @@ jobs:
       # The version and components pinned in rust-toolchain.toml.
       - run: rustup toolchain install
       - uses: Swatinem/rust-cache@v2
-      # lucia: foxhound 0.2.0-pre.4 does not pass `-D warnings` on rustc 1.98.1
+      # lucia: foxhound (pre.4 and pre.5) does not pass `-D warnings` on rustc 1.98.1
       # (its own CI fails there). A change may not ADD a warning: the count of
       # each (file, lint) may not go up from ci/lucia/clippy-baseline-*.json.
       - name: The ratchets' own tests
@@ -54,7 +54,7 @@ jobs:
           ./scripts/lucia-ab.ps1 -SelfTest
           powershell -NoProfile -ExecutionPolicy Bypass -File ./scripts/lucia-ab.ps1 -SelfTest
       # Includes xtask's repository_passes_policy, the asset-policy check.
-      # lucia: three of foxhound pre.4's tests already fail on this runner
+      # lucia: three of foxhound's tests (pre.4 and pre.5) already fail on this runner
       # (ci/lucia/known-failing-tests.txt); a change may not make another fail.
       - name: Tests (ratchet)
         if: ${{ !cancelled() }}
