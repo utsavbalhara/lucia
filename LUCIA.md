@@ -10,7 +10,7 @@ Laptop, Series S profile). Nothing here has run on that laptop yet.
   not enough. foxhound's defaults stand: lucia's groups never turn on his
   switches (the test script tries them in runs of their own).
 - **lucia follows each foxhound release.** It is rebased onto every new one.
-  The pre.4 version is kept under the tags `pre4/*`.
+  Only the latest is kept on GitHub: `main`, no older tags or branches.
 - **Every change has a switch.** With `VICTORY_LUCIA=off`, every lucia change is
   off and the code that runs is foxhound's, plus the fixes listed under "No
   switch" below.
