@@ -67,6 +67,13 @@ pub struct Switch {
 /// Every lucia switch.
 pub const SWITCHES: &[Switch] = &[
     Switch {
+        var: "VICTORY_WATER_LIGHT",
+        group: None,
+        default: None,
+        shader: false,
+        what: "0 leaves out the water's two tiled light programs (darker water, less card work); unset runs them, as pre.4 (after trustno1-coder/VIctory-NVIDIA 35c1560)",
+    },
+    Switch {
         var: "VICTORY_DUALSENSE",
         group: None,
         default: Some("auto"),

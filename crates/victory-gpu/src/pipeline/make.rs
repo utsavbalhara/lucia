@@ -74,9 +74,30 @@ fn leave_out() -> &'static [String] {
     })
 }
 
+/// lucia: the light in the water's volume, in tiles
+/// (`water_shading:CS_TransmissionVolumetrics_Tiled` and `_Tiled_LocalLights`,
+/// the game 1.0.2.1), which pre.4 translates widened on 32-lane hosts. Left out
+/// with `VICTORY_WATER_LIGHT=0` (lucia; not set: run, as pre.4): the water has
+/// no light of its own depth (darker, bluer) and the card does less. In the
+/// form that left dark tiles, trustno1-coder/VIctory-NVIDIA 35c1560 measured
+/// them at about 15 ms of an RTX 5070 a frame; what they cost in pre.4's
+/// widened form is not measured. The same as naming both in
+/// `VICTORY_LEAVE_OUT`, but a run-time switch the launcher's translation stamp
+/// leaves out.
+const WATER_LIGHT: [&str; 2] = ["5dc3b25986622949", "6f225b641c5b0708"];
+
+fn water_light_left_out(shaders: &[Arc<Shader>]) -> bool {
+    static OFF: OnceLock<bool> = OnceLock::new();
+    *OFF.get_or_init(|| victory_lucia::get("VICTORY_WATER_LIGHT").is_some_and(|v| v.trim() == "0"))
+        && shaders.iter().any(|s| WATER_LIGHT.contains(&s.hash.as_str()))
+}
+
 fn left_out(shaders: &[Arc<Shader>]) -> Option<&'static str> {
     if !leave_out().is_empty() && shaders.iter().any(|s| leave_out().contains(&s.hash)) {
         return Some("named in VICTORY_LEAVE_OUT, left out");
+    }
+    if water_light_left_out(shaders) {
+        return Some("the water's tiled light (VICTORY_WATER_LIGHT=0), left out");
     }
     static SKIP_RT_RESOLVE: OnceLock<bool> = OnceLock::new();
     let skip_rt = *SKIP_RT_RESOLVE.get_or_init(|| {
