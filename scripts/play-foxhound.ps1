@@ -130,6 +130,7 @@ if (-not $NoPrepare) {
             'VICTORY_RENDER_SCALE',
             'VICTORY_RT_SKIN_SKIP',
             'VICTORY_SKIP_BINK',
+            'VICTORY_SLOT_EVICT',
             'VICTORY_TEARING',
             'VICTORY_WATER_LIGHT'
         )

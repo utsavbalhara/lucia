@@ -67,6 +67,13 @@ pub struct Switch {
 /// Every lucia switch.
 pub const SWITCHES: &[Switch] = &[
     Switch {
+        var: "VICTORY_SLOT_EVICT",
+        group: Some((Group::Memory, "1")),
+        default: None,
+        shader: false,
+        what: "under VRAM pressure, idle host copies of textures go though title slots still show them, between two lines (85% and 75% of the budget, 256 MB a sweep) (trustno1-coder/VIctory-NVIDIA 64d4931, skornuta's memory stack)",
+    },
+    Switch {
         var: "VICTORY_BUDGET_PACK",
         group: Some((Group::Memory, "1")),
         default: None,
