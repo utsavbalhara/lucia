@@ -420,7 +420,8 @@ namespace Foxhound
             // (crates/victory-lucia, SWITCHES; a test there holds this list to the table).
             "VICTORY_LUCIA", "VICTORY_DSP_CONVOLVE", "VICTORY_DUALSENSE", "VICTORY_FRAME_SPREAD", "VICTORY_FRAME_TIMINGS_FILE",
             "VICTORY_LUCIA_PANEL", "VICTORY_MEMORY_QUERIES", "VICTORY_OWNERLESS_VIEWS", "VICTORY_PLACED_NO_FOLD",
-            "VICTORY_POOL_STATS", "VICTORY_RENDER_SCALE", "VICTORY_SKIP_BINK", "VICTORY_TEARING", "VICTORY_WATER_LIGHT",
+            "VICTORY_POOL_STATS", "VICTORY_RENDER_SCALE", "VICTORY_RT_SKIN_SKIP", "VICTORY_SKIP_BINK", "VICTORY_TEARING",
+            "VICTORY_WATER_LIGHT",
         };
 
         public static bool SeriesS(Store s) { return s.Get("resolution", "1440") == "1080"; }
