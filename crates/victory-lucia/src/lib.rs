@@ -67,6 +67,13 @@ pub struct Switch {
 /// Every lucia switch.
 pub const SWITCHES: &[Switch] = &[
     Switch {
+        var: "VICTORY_DSP_CONVOLVE",
+        group: None,
+        default: Some("1"),
+        shader: false,
+        what: "the audio DSP's mono convolutions computed, so TVs, phone calls and reverb are heard (trustno1-coder/VIctory-NVIDIA eca45ac); VICTORY_DSP_GAIN scales them",
+    },
+    Switch {
         var: "VICTORY_RENDER_SCALE",
         group: None,
         default: None,
