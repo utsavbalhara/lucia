@@ -67,6 +67,13 @@ pub struct Switch {
 /// Every lucia switch.
 pub const SWITCHES: &[Switch] = &[
     Switch {
+        var: "VICTORY_THREAD_TICKET",
+        group: None,
+        default: None,
+        shader: true,
+        what: "console threads from a group counter in compute groups of several host waves, as NVIDIA fills 2-D groups from 16x2 tiles (trustno1-coder/VIctory-NVIDIA 854f57f, TaynanGT/Vice-Tay c125c0c)",
+    },
+    Switch {
         var: "VICTORY_OWNERLESS_VIEWS",
         group: None,
         default: Some("1048576"),

@@ -80,6 +80,9 @@ fn build() -> [u8; 32] {
             "VICTORY_BVH_BOUNDS",
             "VICTORY_LDS_LOOP_ATOMICS",
             "VICTORY_LDS_BOUNDS",
+            // lucia (trustno1-coder/VIctory-NVIDIA 854f57f): console threads
+            // from a group counter in groups of several host waves.
+            "VICTORY_THREAD_TICKET",
         ] {
             bytes.extend_from_slice(name.as_bytes());
             bytes.push(b'=');
