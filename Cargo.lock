@@ -641,6 +641,7 @@ dependencies = [
  "victory-game",
  "victory-hle",
  "victory-loader",
+ "victory-lucia",
  "victory-pe",
  "victory-shader",
  "walkdir",

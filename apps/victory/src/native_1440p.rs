@@ -145,6 +145,43 @@ pub(super) fn prepare_upscaler(image: &mut PreparedImage, mode: Mode) -> Result<
     Ok(())
 }
 
+/// lucia: the temporal scale's clamp (`vminss` against the largest scale the
+/// title allows), whose stock bytes have this hash.
+const TEMPORAL_SCALE_MAX: u32 = 0x028f_1e87;
+const STOCK_TEMPORAL_SCALE_MAX: &str = "aa8c91b3e037902d74ef6d5900f5180d113bc23b7fb55dc8b64686930843352a";
+
+/// lucia: `VICTORY_RENDER_SCALE` as a scene scale, if it is one (0.2 to 1).
+pub(super) fn render_scale(value: &str) -> Result<f32> {
+    let scale: f32 = value.trim().parse().context("invalid VICTORY_RENDER_SCALE")?;
+    ensure!((0.2..=1.0).contains(&scale), "VICTORY_RENDER_SCALE must be between 0.2 and 1.0, not {scale}");
+    Ok(scale)
+}
+
+/// lucia: pins the scene's scale through the title's own temporal renderer
+/// (Series S, no upscaler): the renderer selection keeps renderer 6 (its
+/// `cmovne` becomes a 3-byte `nop`), the temporal scale is `scale`, and its
+/// clamp no longer holds it at the title's largest. Every place is checked
+/// against the stock bytes' hash first; nothing is written if one differs.
+///
+/// From froceurd-ai/foxhound bc79840be (its GTX 1660 6 GB profile ran at
+/// 0.39), there adapted from the VIctory loader's render-scale hooks
+/// (388d255, GPL-3.0-or-later); the stock bytes it compared are kept here as
+/// their BLAKE3 hash, as foxhound keeps every patched place's.
+pub(super) fn prepare_temporal_scale(image: &mut PreparedImage, scale: f32) -> Result<()> {
+    ensure!((0.2..=1.0).contains(&scale), "render scale must be between 0.2 and 1.0");
+    ensure!(
+        image.original_hash.to_hex().as_str() == RETAIL_BUILD,
+        "the render scale is only known for the retail build {RETAIL_BUILD}"
+    );
+    ensure!(same(&field::<8>(image, RENDERER_SELECTION)?[..], STOCK_RENDERER_SELECTION), "unexpected renderer selection");
+    ensure!(*field::<4>(image, TEMPORAL_SCALE)? == (2.0f32 / 3.0).to_le_bytes(), "unexpected temporal scale");
+    ensure!(same(&field::<8>(image, TEMPORAL_SCALE_MAX)?[..], STOCK_TEMPORAL_SCALE_MAX), "unexpected temporal scale limit");
+    field::<8>(image, RENDERER_SELECTION)?[5..].copy_from_slice(&[0x0f, 0x1f, 0x00]);
+    *field::<4>(image, TEMPORAL_SCALE)? = scale.to_le_bytes();
+    field::<8>(image, TEMPORAL_SCALE_MAX)?[2] = 0x10;
+    Ok(())
+}
+
 fn field<const N: usize>(image: &mut PreparedImage, rva: u32) -> Result<&mut [u8; N]> {
     let offset = image.info.rva_to_file_offset(rva).context("display profile field missing")? as usize;
     image
@@ -182,6 +219,33 @@ mod tests {
             // Patched once, the image is no longer the stock one: refused.
             assert!(prepare(&mut image, render_1080p).is_err());
         }
+    }
+
+    /// lucia: what `VICTORY_RENDER_SCALE` takes.
+    #[test]
+    fn a_render_scale_is_between_a_fifth_and_one() {
+        assert_eq!(render_scale(" 0.39 ").unwrap(), 0.39);
+        assert_eq!(render_scale("1").unwrap(), 1.0);
+        assert!(render_scale("0.1").is_err());
+        assert!(render_scale("1.5").is_err());
+        assert!(render_scale("half").is_err());
+    }
+
+    /// lucia: with the retail executable (as above): the scale is written,
+    /// renderer 6 stays, the clamp is opened; patched once, refused.
+    #[test]
+    fn patches_the_temporal_scale() {
+        let Some(path) = std::env::var_os("VICTORY_DISPLAY_PROFILE_TEST_IMAGE") else {
+            return;
+        };
+        let bytes = std::fs::read(path).unwrap();
+        let mut image = victory_loader::prepare(&bytes).unwrap();
+        prepare_temporal_scale(&mut image, 0.5).unwrap();
+        assert_eq!(f32::from_le_bytes(*field::<4>(&mut image, TEMPORAL_SCALE).unwrap()), 0.5);
+        assert_eq!(field::<8>(&mut image, RENDERER_SELECTION).unwrap()[5..], [0x0f, 0x1f, 0x00]);
+        assert_eq!(field::<8>(&mut image, TEMPORAL_SCALE_MAX).unwrap()[2], 0x10);
+        assert!(prepare_temporal_scale(&mut image, 0.5).is_err());
+        assert!(prepare_temporal_scale(&mut victory_loader::prepare(&bytes).unwrap(), 0.1).is_err());
     }
 
     /// With the retail executable (as above): the upscaler path at each

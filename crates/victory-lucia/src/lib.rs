@@ -67,6 +67,13 @@ pub struct Switch {
 /// Every lucia switch.
 pub const SWITCHES: &[Switch] = &[
     Switch {
+        var: "VICTORY_RENDER_SCALE",
+        group: None,
+        default: None,
+        shader: false,
+        what: "the scene at this scale of the output (0.2 to 1) through the title's temporal renderer; Series S, no upscaler (froceurd-ai/foxhound bc79840be)",
+    },
+    Switch {
         var: "VICTORY_FRAME_TIMINGS_FILE",
         group: None,
         default: None,
