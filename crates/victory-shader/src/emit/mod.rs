@@ -2686,6 +2686,8 @@ mod tests {
     // Exercise the fixup with independent q/den/num, not only a complete
     // division sequence: the important q=NaN corner cannot be assumed away.
     fn div_fixup_corner_fixture() -> super::lower::Lowered {
+        // lucia: the fixed form (`VICTORY_SHADER_FIXES`), for this thread.
+        super::lower::TEST_SHADER_FIXES.set(Some(true));
         let words: &[u32] = &[
             0xBE85_0380,
             0xF408_0202, 0xFA00_0000,
@@ -2751,7 +2753,7 @@ mod tests {
         let res = crate::resource::track(&p, &native.layout, native.stage, None).unwrap();
         let io = crate::io::raise(&p, &native).unwrap();
         let st = crate::structure::structure(&p).unwrap();
-        let l = super::lower::lower(&super::lower::Parts {
+        super::lower::lower(&super::lower::Parts {
             native: &native,
             p: &p,
             st: &st,
@@ -2762,8 +2764,7 @@ mod tests {
             prims: Vec::new(),
             mesh_stride: 0,
         })
-        .unwrap();
-        l
+        .unwrap()
     }
 
     #[test]

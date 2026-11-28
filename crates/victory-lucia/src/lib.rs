@@ -67,6 +67,13 @@ pub struct Switch {
 /// Every lucia switch.
 pub const SWITCHES: &[Switch] = &[
     Switch {
+        var: "VICTORY_SHADER_FIXES",
+        group: None,
+        default: None,
+        shader: true,
+        what: "three small translator fixes (scalar load bounds, v_div_fixup NaN order, mask lane bits in wave64 halves) from trustno1-coder/VIctory-NVIDIA 0745a5d, feb90ad, c1d8179",
+    },
+    Switch {
         var: "VICTORY_PLACED_NO_FOLD",
         group: Some((Group::Fixes, "1")),
         default: None,

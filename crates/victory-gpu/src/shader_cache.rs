@@ -85,6 +85,8 @@ fn build() -> [u8; 32] {
             "VICTORY_THREAD_TICKET",
             // lucia (foxhound pull request #16): underwater transmission on wave32.
             "VICTORY_UNDERWATER_WAVE32",
+            // lucia: three small translator fixes from VIctory-NVIDIA.
+            "VICTORY_SHADER_FIXES",
         ] {
             bytes.extend_from_slice(name.as_bytes());
             bytes.push(b'=');
