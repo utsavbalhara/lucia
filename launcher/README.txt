@@ -1,3 +1,21 @@
+lucia (pre-release)
+===================
+
+lucia is foxhound 0.2.0-pre.5 by readmet3xt-lab
+(github.com/readmet3xt-lab/foxhound) plus fixes and changes foxhound does not
+have yet, for small NVIDIA cards such as a 6 GB laptop GPU on the Series S
+profile. The launcher is foxhound's, named Foxhound.exe.
+
+- What lucia adds, each change's switch and its author: LUCIA.md, beside this
+  file. VICTORY_LUCIA=off in "Further switches" turns every lucia change off.
+- lucia-ab.ps1 compares lucia against untouched foxhound pre.5 (the
+  foxhound-pre5-windows-x64 download) on the same scene.
+- Nothing in lucia has been measured on a laptop yet.
+- lucia: github.com/utsavbalhara/lucia. A fault that untouched foxhound shows
+  too belongs to foxhound's repository.
+
+What follows is foxhound's own README, unchanged.
+
 Foxhound (pre-release)
 ======================
 
