@@ -2789,6 +2789,9 @@ fn host_texture_as(
         return Some(t);
     }
     let mut texture: Option<ID3D12Resource> = None;
+    // lucia: the bytes of a speculative texture the gate let through, which
+    // the pool's growth count adds once it is made (`crate::pool::grown`).
+    let mut speculative = 0;
     let made = if reserved {
         // The card's own layout of 64 KiB tiles, which a reserved texture
         // must have.
@@ -2810,7 +2813,10 @@ fn host_texture_as(
         if fills(desc)
             && crate::pool::defer_texture_growth(|| {
                 // SAFETY: `d` is the valid host description used below.
-                unsafe { host.device.GetResourceAllocationInfo(0, &[std::mem::transmute_copy::<_, D3D12_RESOURCE_DESC>(&d)]) }.SizeInBytes
+                let bytes =
+                    unsafe { host.device.GetResourceAllocationInfo(0, &[std::mem::transmute_copy::<_, D3D12_RESOURCE_DESC>(&d)]) }.SizeInBytes;
+                speculative = bytes;
+                bytes
             })
         {
             return None;
@@ -2834,6 +2840,8 @@ fn host_texture_as(
     if let Err(e) = &made {
         crate::residency::allocation_error(&e);
         tracing::warn!(error = %e, desc = ?d, reserved, "no host texture");
+    } else if speculative > 0 && speculative != u64::MAX {
+        crate::pool::grown(speculative);
     }
     if !reserved
         && made.is_ok()

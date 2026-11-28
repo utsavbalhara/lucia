@@ -62,6 +62,13 @@ fn vram_headroom() -> Option<u64> {
 /// this.)
 static GROWN: AtomicU64 = AtomicU64::new(0);
 
+/// lucia: `bytes` of the card taken outside the pool since the last reading
+/// (a speculative texture of its own that the gate let through), for
+/// [`defer_texture_growth`]'s estimate.
+pub(crate) fn grown(bytes: u64) {
+    GROWN.fetch_add(bytes, Ordering::Relaxed);
+}
+
 /// Whether `bytes` more fit under the budget less the headroom.
 fn growth_fits(memory: Option<[u64; 4]>, bytes: u64) -> bool {
     fits(vram_headroom(), memory, bytes)
