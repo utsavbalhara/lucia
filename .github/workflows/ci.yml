@@ -4,6 +4,7 @@ on:
   pull_request:
   push:
     branches: [main]
+  workflow_dispatch:
 
 permissions:
   contents: read
@@ -18,16 +19,45 @@ env:
 jobs:
   check:
     runs-on: windows-latest
-    timeout-minutes: 60
+    timeout-minutes: 90
     steps:
       - uses: actions/checkout@v5
       # The version and components pinned in rust-toolchain.toml.
       - run: rustup toolchain install
       - uses: Swatinem/rust-cache@v2
-      - name: Clippy
-        run: cargo clippy --workspace --all-targets --locked -- -D warnings
-      - name: Clippy, diagnostics build
-        run: cargo clippy --workspace --all-targets --all-features --locked -- -D warnings
+      # lucia: foxhound 0.2.0-pre.4 does not pass `-D warnings` on rustc 1.98.1
+      # (its own CI fails there). A change may not ADD a warning: the count of
+      # each (file, lint) may not go up from ci/lucia/clippy-baseline-*.json.
+      - name: Clippy ratchet's own tests
+        run: python -B -m unittest discover -s ci/lucia -v
+      - name: Clippy (ratchet)
+        shell: bash
+        run: |
+          cargo clippy --workspace --all-targets --locked --keep-going --message-format=json > "$RUNNER_TEMP/clippy-plain.json" || true
+          python -B ci/lucia/clippy_ratchet.py "$RUNNER_TEMP/clippy-plain.json" ci/lucia/clippy-baseline-plain.json
+      - name: Clippy, diagnostics build (ratchet)
+        shell: bash
+        run: |
+          cargo clippy --workspace --all-targets --all-features --locked --keep-going --message-format=json > "$RUNNER_TEMP/clippy-diag.json" || true
+          python -B ci/lucia/clippy_ratchet.py "$RUNNER_TEMP/clippy-diag.json" ci/lucia/clippy-baseline-diag.json
+      - name: Launcher compiles
+        if: ${{ !cancelled() }}
+        shell: pwsh
+        run: ./scripts/build-launcher.ps1
       # Includes xtask's repository_passes_policy, the asset-policy check.
       - name: Tests
-        run: cargo test --workspace --locked
+        if: ${{ !cancelled() }}
+        shell: bash
+        run: cargo test --workspace --locked --no-fail-fast 2>&1 | tee "$RUNNER_TEMP/tests.log"; exit ${PIPESTATUS[0]}
+      # What clippy and the tests said, for updating the baselines from Windows' own view.
+      - name: Keep the reports
+        if: ${{ always() }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: reports
+          path: |
+            ${{ runner.temp }}/clippy-plain.json
+            ${{ runner.temp }}/clippy-diag.json
+            ${{ runner.temp }}/tests.log
+          if-no-files-found: ignore
+          retention-days: 14

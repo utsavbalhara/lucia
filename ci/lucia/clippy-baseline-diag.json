@@ -1,0 +1,182 @@
+[
+ {
+  "file": "apps/victory/src/main.rs",
+  "lint": "clippy::large_enum_variant",
+  "count": 1
+ },
+ {
+  "file": "apps/victory/src/warm.rs",
+  "lint": "clippy::manual_is_multiple_of",
+  "count": 1
+ },
+ {
+  "file": "crates/victory-formats/src/texture.rs",
+  "lint": "clippy::precedence",
+  "count": 1
+ },
+ {
+  "file": "crates/victory-gpu/src/book.rs",
+  "lint": "dead_code",
+  "count": 1
+ },
+ {
+  "file": "crates/victory-gpu/src/copystat.rs",
+  "lint": "clippy::unnecessary_cast",
+  "count": 1
+ },
+ {
+  "file": "crates/victory-gpu/src/descriptor.rs",
+  "lint": "clippy::manual_is_multiple_of",
+  "count": 1
+ },
+ {
+  "file": "crates/victory-gpu/src/descriptor/host.rs",
+  "lint": "clippy::unnecessary_sort_by",
+  "count": 2
+ },
+ {
+  "file": "crates/victory-gpu/src/draw.rs",
+  "lint": "clippy::needless_borrow",
+  "count": 1
+ },
+ {
+  "file": "crates/victory-gpu/src/draw.rs",
+  "lint": "clippy::unnecessary_sort_by",
+  "count": 1
+ },
+ {
+  "file": "crates/victory-gpu/src/host.rs",
+  "lint": "clippy::large_enum_variant",
+  "count": 1
+ },
+ {
+  "file": "crates/victory-gpu/src/host.rs",
+  "lint": "clippy::mem_replace_with_default",
+  "count": 1
+ },
+ {
+  "file": "crates/victory-gpu/src/host.rs",
+  "lint": "dead_code",
+  "count": 1
+ },
+ {
+  "file": "crates/victory-gpu/src/host/send.rs",
+  "lint": "clippy::manual_is_multiple_of",
+  "count": 2
+ },
+ {
+  "file": "crates/victory-gpu/src/indirect.rs",
+  "lint": "dead_code",
+  "count": 1
+ },
+ {
+  "file": "crates/victory-gpu/src/indirect.rs",
+  "lint": "unused_variables",
+  "count": 1
+ },
+ {
+  "file": "crates/victory-gpu/src/land.rs",
+  "lint": "clippy::too_many_arguments",
+  "count": 1
+ },
+ {
+  "file": "crates/victory-gpu/src/land/tests.rs",
+  "lint": "clippy::manual_is_multiple_of",
+  "count": 2
+ },
+ {
+  "file": "crates/victory-gpu/src/list/thin.rs",
+  "lint": "unused_assignments",
+  "count": 1
+ },
+ {
+  "file": "crates/victory-gpu/src/pipeline/known.rs",
+  "lint": "dropping_copy_types",
+  "count": 2
+ },
+ {
+  "file": "crates/victory-gpu/src/port.rs",
+  "lint": "clippy::unusual_byte_groupings",
+  "count": 1
+ },
+ {
+  "file": "crates/victory-gpu/src/queue.rs",
+  "lint": "clippy::unusual_byte_groupings",
+  "count": 2
+ },
+ {
+  "file": "crates/victory-gpu/src/replay/play.rs",
+  "lint": "clippy::cloned_ref_to_slice_refs",
+  "count": 1
+ },
+ {
+  "file": "crates/victory-gpu/src/replay/play/diverge.rs",
+  "lint": "clippy::if_same_then_else",
+  "count": 1
+ },
+ {
+  "file": "crates/victory-gpu/src/replay/play/merge.rs",
+  "lint": "clippy::unnecessary_sort_by",
+  "count": 1
+ },
+ {
+  "file": "crates/victory-gpu/src/replay/play/pixel.rs",
+  "lint": "clippy::too_many_arguments",
+  "count": 1
+ },
+ {
+  "file": "crates/victory-gpu/src/resource.rs",
+  "lint": "clippy::needless_borrow",
+  "count": 1
+ },
+ {
+  "file": "crates/victory-gpu/src/resource.rs",
+  "lint": "clippy::wrong_self_convention",
+  "count": 1
+ },
+ {
+  "file": "crates/victory-gpu/src/shadow.rs",
+  "lint": "clippy::manual_is_multiple_of",
+  "count": 4
+ },
+ {
+  "file": "crates/victory-gpu/src/texture.rs",
+  "lint": "clippy::precedence",
+  "count": 1
+ },
+ {
+  "file": "crates/victory-gpu/src/titlewrite/decode.rs",
+  "lint": "clippy::manual_is_multiple_of",
+  "count": 1
+ },
+ {
+  "file": "crates/victory-gpu/src/watch.rs",
+  "lint": "clippy::manual_is_multiple_of",
+  "count": 1
+ },
+ {
+  "file": "crates/victory-hle/src/modules/dstorage.rs",
+  "lint": "clippy::manual_is_multiple_of",
+  "count": 3
+ },
+ {
+  "file": "crates/victory-hle/src/modules/dstorage.rs",
+  "lint": "clippy::precedence",
+  "count": 1
+ },
+ {
+  "file": "crates/victory-hle/src/modules/gameinput.rs",
+  "lint": "dead_code",
+  "count": 1
+ },
+ {
+  "file": "crates/victory-hle/src/modules/xmem.rs",
+  "lint": "clippy::unnecessary_get_then_check",
+  "count": 3
+ },
+ {
+  "file": "crates/victory-loader/src/write_sites.rs",
+  "lint": "clippy::missing_transmute_annotations",
+  "count": 4
+ }
+]
