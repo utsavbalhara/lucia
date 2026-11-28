@@ -46,6 +46,13 @@ jobs:
         if: ${{ !cancelled() }}
         shell: pwsh
         run: ./scripts/build-launcher.ps1
+      # lucia: the laptop test script's summary code, in both PowerShells a laptop may have.
+      - name: Laptop test script's self-test
+        if: ${{ !cancelled() }}
+        shell: pwsh
+        run: |
+          ./scripts/lucia-ab.ps1 -SelfTest
+          powershell -NoProfile -ExecutionPolicy Bypass -File ./scripts/lucia-ab.ps1 -SelfTest
       # Includes xtask's repository_passes_policy, the asset-policy check.
       # lucia: three of foxhound pre.4's tests already fail on this runner
       # (ci/lucia/known-failing-tests.txt); a change may not make another fail.

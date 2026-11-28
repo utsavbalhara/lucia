@@ -76,3 +76,10 @@ taken from trustno1-coder/VIctory-NVIDIA:
 
 Because the translator's source changed, any lucia build translates the
 title's shaders again once, `VICTORY_LUCIA=off` or not.
+
+## Testing on the laptop
+- **Downloads.** CI's "lucia builds" workflow makes two downloads per run: `lucia-windows-x64` and `foxhound-pre4-windows-x64`, both built the same way. Each has the launcher (`Foxhound.exe`) and `victory.exe`.
+- **The test.** `lucia-ab.ps1`, in lucia's download, runs both builds with your launcher's own switches, a group at a time, and prints one table. Its header says how to run it.
+- **The groups.** `VICTORY_LUCIA=memory`, `cpu`, `gpu` and `fixes`. Shader switches get a run of their own.
+- **What run 2 means.** With `VICTORY_LUCIA=off`, lucia runs pre.4's code plus the fixes without a switch listed above. A gap between runs 1 and 2 points at those fixes.
+- **Switches from the launcher.** The launcher's "Further switches" box takes any switch above. lucia's run-time switches do not make it translate the shaders again.

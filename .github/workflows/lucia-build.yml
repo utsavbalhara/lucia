@@ -1,0 +1,68 @@
+name: lucia builds
+
+# Downloads for the laptop test: lucia and untouched foxhound 0.2.0-pre.4, built
+# the same way (scripts/build-launcher.ps1 -Package) on the same runner and
+# toolchain, so their runs differ only by lucia's changes. Each holds
+# Foxhound.exe (the launcher) and victory.exe; lucia's also LUCIA.md and
+# lucia-ab.ps1.
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: lucia-build-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  CARGO_TERM_COLOR: always
+
+jobs:
+  build:
+    runs-on: windows-latest
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          path: lucia
+      - uses: actions/checkout@v5
+        with:
+          repository: readmet3xt-lab/foxhound
+          ref: 3d52ac8a978b963e19218a249c946252899d5cad
+          path: pre4
+      - name: Toolchain
+        working-directory: lucia
+        run: rustup toolchain install
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: |
+            lucia -> target/dist
+            pre4 -> target/dist
+      - name: lucia
+        working-directory: lucia
+        shell: pwsh
+        run: |
+          ./scripts/build-launcher.ps1 -Package
+          Copy-Item LUCIA.md, scripts/lucia-ab.ps1 target/foxhound-windows-x64/
+          "lucia $env:GITHUB_SHA" | Set-Content target/foxhound-windows-x64/BUILD.txt
+      - name: foxhound 0.2.0-pre.4, built the same way
+        working-directory: pre4
+        shell: pwsh
+        run: |
+          ./scripts/build-launcher.ps1 -Package
+          "foxhound 0.2.0-pre.4 3d52ac8a978b963e19218a249c946252899d5cad" | Set-Content target/foxhound-windows-x64/BUILD.txt
+      - uses: actions/upload-artifact@v4
+        with:
+          name: lucia-windows-x64
+          path: lucia/target/foxhound-windows-x64/
+          retention-days: 30
+      - uses: actions/upload-artifact@v4
+        with:
+          name: foxhound-pre4-windows-x64
+          path: pre4/target/foxhound-windows-x64/
+          retention-days: 30
