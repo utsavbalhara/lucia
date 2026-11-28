@@ -169,7 +169,7 @@ New-Item -ItemType Directory -Force $Out | Out-Null
 if (-not $LauncherLog) {
     $logs = Join-Path $env:LOCALAPPDATA 'foxhound\logs'
     $LauncherLog = Get-ChildItem $logs -Filter 'foxhound-*.log' -ErrorAction SilentlyContinue | Sort-Object Name | Select-Object -Last 1 -ExpandProperty FullName
-    if (-not $LauncherLog) { throw "no launcher log in $logs: start the game once from your launcher first" }
+    if (-not $LauncherLog) { throw "no launcher log in ${logs}: start the game once from your launcher first" }
 }
 $base = LauncherSwitches (Get-Content $LauncherLog -TotalCount 1)
 $base['VICTORY_GAME_DIR'] = Split-Path -Parent $GameExe
@@ -256,9 +256,9 @@ if ($Bisect) {
     # The group's switches, from the newest log of its run, then each half on its own (set by
     # themselves: VICTORY_LUCIA is left unset).
     $groupLog = Get-ChildItem $Out -Filter "$Bisect-*.log" | Sort-Object Name | Select-Object -Last 1 -ExpandProperty FullName
-    if (-not $groupLog) { throw "no log of a '$Bisect' run in $Out: run it first" }
+    if (-not $groupLog) { throw "no log of a '$Bisect' run in ${Out}: run it first" }
     $all = GroupSwitches $groupLog $Bisect
-    if ($all.Count -lt 2) { throw "the '$Bisect' run's log names $($all.Count) switch(es): nothing to split" }
+    if ($all.Count -lt 2) { throw "the '$Bisect' run's log names $($all.Count) switch(es), nothing to split" }
     $names = @($all.Keys)
     $half = [int][Math]::Ceiling($names.Count / 2)
     WarmUp 'lucia' $Lucia
