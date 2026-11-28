@@ -1,12 +1,12 @@
-# lucia's laptop test: the same scene with foxhound 0.2.0-pre.4 and with lucia's groups of changes,
+# lucia's laptop test: the same scene with untouched foxhound 0.2.0-pre.5 and with lucia's groups of changes,
 # one run each, every run started the same way, and one table at the end.
 #
-#   .\lucia-ab.ps1 -GameExe 'D:\GTA VI\game_scarlett_master.exe' -Lucia 'C:\lucia' -Pre4 'C:\foxhound-pre4'
+#   .\lucia-ab.ps1 -GameExe 'D:\GTA VI\game_scarlett_master.exe' -Lucia 'C:\lucia' -Foxhound 'C:\foxhound-pre5'
 #   .\lucia-ab.ps1 ... -Runs memory,cpu            only these runs
 #   .\lucia-ab.ps1 ... -Bisect gpu                 a group that crashed or ran slower, half of it at a time
 #   .\lucia-ab.ps1 -SelfTest                       checks the summary code on made-up data (CI runs it)
 #
-# -Lucia and -Pre4 are folders holding each build's victory.exe (the two downloads of lucia's CI).
+# -Lucia and -Foxhound are folders holding each build's victory.exe (the two downloads of lucia's CI).
 #
 # Every run:
 # - takes your launcher's own switches (the newest foxhound-*.log under %LOCALAPPDATA%\foxhound\logs,
@@ -21,16 +21,24 @@
 # ends the game. Keep the charger in, the same power mode, and let the laptop cool between runs.
 # Run twice when two results are within about 5 % of each other.
 #
-# Run 2 (lucia, VICTORY_LUCIA=off) is pre.4's code plus lucia's always-on fixes (LUCIA.md, "Fixes
+# Run 2 (lucia, VICTORY_LUCIA=off) is pre.5's code plus lucia's always-on fixes (LUCIA.md, "Fixes
 # without a switch"): a gap between runs 1 and 2 points at those fixes.
+#
+# foxhound's own switches that are off by default get runs of their own on untouched foxhound, never in
+# lucia's groups: fh-unlocked (VICTORY_FAULT_UNLOCKED=1, write faults without the guards' lock) and
+# fh-framegen (VICTORY_FRAMEGEN=1, DLSS Frame Generation: it needs DLSS and the Streamline folder set in
+# the launcher). Both are taken out of your launcher's switches for every other run, so those stay
+# comparable. With frame generation the frames shown are about twice the frames made: compare its
+# preparing and gpu_wait columns, not only fps.
 
 param(
     [string]$GameExe,
     [string]$Lucia,
-    [string]$Pre4,
+    [Alias('Pre4')]
+    [string]$Foxhound,
     [string]$LauncherLog,
     [int]$Seconds = 180,
-    [string[]]$Runs = @('pre4', 'off', 'defaults', 'memory', 'cpu', 'gpu', 'fixes', 'shaders', 'all'),
+    [string[]]$Runs = @('foxhound', 'off', 'defaults', 'memory', 'cpu', 'gpu', 'fixes', 'shaders', 'all', 'fh-unlocked', 'fh-framegen'),
     [string]$Bisect,
     [string]$Out = (Join-Path $env:USERPROFILE 'lucia-ab'),
     [switch]$NoWarmUp,
@@ -40,12 +48,17 @@ param(
 $ErrorActionPreference = 'Stop'
 
 # The shader switches: never in a group (they change translations), so their own run.
-$ShaderSwitches = [ordered]@{ VICTORY_THREAD_TICKET = '1'; VICTORY_UNDERWATER_WAVE32 = '1'; VICTORY_SHADER_FIXES = '1' }
+$ShaderSwitches = [ordered]@{ VICTORY_THREAD_TICKET = '1'; VICTORY_SHADER_FIXES = '1' }
+
+# foxhound's own off-by-default switches, each tried on untouched foxhound (never in a lucia group).
+$FoxhoundSwitches = [ordered]@{ 'fh-unlocked' = @{ VICTORY_FAULT_UNLOCKED = '1' }; 'fh-framegen' = @{ VICTORY_FRAMEGEN = '1' } }
 
 # What each run adds to the launcher's switches.
 function RunSwitches([string]$run) {
     switch ($run) {
-        'pre4' { return @{} }
+        'foxhound' { return @{} }
+        'fh-unlocked' { return $FoxhoundSwitches['fh-unlocked'].Clone() }
+        'fh-framegen' { return $FoxhoundSwitches['fh-framegen'].Clone() }
         'off' { return @{ VICTORY_LUCIA = 'off' } }
         'defaults' { return @{} }
         'memory' { return @{ VICTORY_LUCIA = 'memory' } }
@@ -54,7 +67,7 @@ function RunSwitches([string]$run) {
         'fixes' { return @{ VICTORY_LUCIA = 'fixes' } }
         'shaders' { $s = @{}; foreach ($k in $ShaderSwitches.Keys) { $s[$k] = $ShaderSwitches[$k] }; return $s }
         'all' { $s = @{ VICTORY_LUCIA = 'memory,cpu,gpu,fixes' }; foreach ($k in $ShaderSwitches.Keys) { $s[$k] = $ShaderSwitches[$k] }; return $s }
-        default { throw "unknown run '$run' (pre4, off, defaults, memory, cpu, gpu, fixes, shaders, all)" }
+        default { throw "unknown run '$run' (foxhound, off, defaults, memory, cpu, gpu, fixes, shaders, all, fh-unlocked, fh-framegen)" }
     }
 }
 
@@ -72,11 +85,11 @@ function LauncherSwitches([string]$line) {
     # A previous lucia test's own switches are not the launcher's; and F1/F2 are the
     # game's own here (VICTORY_LAUNCHER_KEYS hands them to a launcher that reads the
     # game's output, which this script does not).
-    foreach ($k in @('VICTORY_LUCIA', 'VICTORY_FRAME_TIMINGS_FILE', 'VICTORY_LAUNCHER_KEYS') + @($ShaderSwitches.Keys)) { $sw.Remove($k) }
+    foreach ($k in @('VICTORY_LUCIA', 'VICTORY_FRAME_TIMINGS_FILE', 'VICTORY_LAUNCHER_KEYS', 'VICTORY_FAULT_UNLOCKED', 'VICTORY_FRAMEGEN') + @($ShaderSwitches.Keys)) { $sw.Remove($k) }
     return $sw
 }
 
-# The game's own frame-rate lines, one a second in every build, pre.4's too:
+# The game's own frame-rate lines, one a second in every build, untouched foxhound's too:
 # "29.1 fps, 34.4 ms/frame (21.0 preparing: ...; 9.8 on the GPU; ...". Of the last
 # $seconds of them: the mean fps, the worst second, and the ms a frame spent
 # preparing submissions and waiting for the GPU (both builds measured the same way).
@@ -192,13 +205,13 @@ if ($SelfTest) {
         if ((Trouble $log) -ne '') { throw 'trouble in a clean log' }
         Add-Content -Path $log -Value 'ERROR the device was removed (DXGI_ERROR_DEVICE_REMOVED)'
         if ((Trouble $log) -eq '') { throw 'a removed device not seen' }
-        foreach ($r in @('pre4', 'off', 'defaults', 'memory', 'cpu', 'gpu', 'fixes', 'shaders', 'all')) { $null = RunSwitches $r }
+        foreach ($r in @('foxhound', 'off', 'defaults', 'memory', 'cpu', 'gpu', 'fixes', 'shaders', 'all', 'fh-unlocked', 'fh-framegen')) { $null = RunSwitches $r }
         'lucia-ab self-test: ok'
     } finally { Remove-Item -Recurse -Force $dir }
     return
 }
 
-if (-not $GameExe -or -not $Lucia) { throw 'give -GameExe and -Lucia (and -Pre4 for run 1)' }
+if (-not $GameExe -or -not $Lucia) { throw 'give -GameExe and -Lucia (and -Foxhound for run 1 and the fh- runs)' }
 if (-not (Test-Path $GameExe)) { throw "no $GameExe" }
 New-Item -ItemType Directory -Force $Out | Out-Null
 
@@ -275,7 +288,7 @@ function One([string]$name, [string]$build, [string]$exeDir, [hashtable]$adds, [
     if ($crashed -and -not $trouble) { $trouble = "the game ended by itself (exit $($s.process.ExitCode))" }
     $row = [pscustomobject]@{
         run = $name; build = $build
-        # From the game's own frame-rate line (pre.4 and lucia alike).
+        # From the game's own frame-rate line (foxhound and lucia alike).
         log_fps = $ls.fps; worst_second = $ls.worst_second_fps; preparing_ms = $ls.preparing_ms; gpu_wait_ms = $ls.gpu_wait_ms
         # From the frame CSV (lucia's builds only).
         fps = $sum.fps; low1_fps = $sum.low1_fps; median_ms = $sum.median_ms; longest_ms = $sum.longest_ms
@@ -317,10 +330,10 @@ if ($Bisect) {
 } else {
     foreach ($run in $Runs) {
         $adds = RunSwitches $run
-        if ($run -eq 'pre4') {
-            if (-not $Pre4) { "skipping pre4: no -Pre4 folder"; continue }
-            WarmUp 'pre4' $Pre4
-            One $run 'pre4' $Pre4 $adds $true
+        if ($run -eq 'foxhound' -or $run -like 'fh-*') {
+            if (-not $Foxhound) { "skipping ${run}: no -Foxhound folder"; continue }
+            WarmUp 'foxhound' $Foxhound
+            One $run 'foxhound' $Foxhound $adds $true
         } else {
             $build = if ($run -in @('shaders', 'all')) { 'lucia-shaders' } else { 'lucia' }
             WarmUp $build $Lucia
@@ -331,9 +344,9 @@ if ($Bisect) {
 
 ''
 $results | Format-Table run, build, log_fps, worst_second, preparing_ms, gpu_wait_ms, fps, low1_fps, longest_ms, vram_peak_mb, vram_budget_mb, trouble -AutoSize
-'log_fps .. gpu_wait_ms: the game''s own frame-rate line, the same in both builds. fps .. vram: lucia''s frame CSV (none for pre4).'
+'log_fps .. gpu_wait_ms: the game''s own frame-rate line, the same in both builds. fps .. vram: lucia''s frame CSV (none for foxhound''s runs).'
 'preparing well above gpu_wait: the CPU is the limit; the other way round: the card is.'
 $summary = Join-Path $Out ('summary-{0:yyyyMMdd-HHmmss}.csv' -f (Get-Date))
 $results | Export-Csv -NoTypeInformation $summary
 "table saved: $summary"
-"Run 2 (off) is pre.4 plus lucia's always-on fixes; a gap between pre4 and off points at those."
+"Run 2 (off) is pre.5 plus lucia's always-on fixes; a gap between foxhound and off points at those."
