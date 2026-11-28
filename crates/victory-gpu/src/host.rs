@@ -9358,6 +9358,43 @@ struct Presenter {
     meter: Meter,
     composer: Option<crate::compose::Composer>,
     panel: panel::Panel,
+    /// lucia: the swap chain lets a frame be shown at once ([`tearing`]): its
+    /// flags, kept for ResizeBuffers, which may not change them.
+    tearing: bool,
+    /// Presents ask for that; off for the rest of the run once one such present is refused.
+    presents_tearing: bool,
+    /// A refused present was logged.
+    present_refused: bool,
+}
+
+/// lucia: whether the swap chain lets a frame be shown as soon as it is
+/// presented, not at the screen's next refresh
+/// (`DXGI_FEATURE_PRESENT_ALLOW_TEARING`; `VICTORY_TEARING`, the cpu group;
+/// off: as pre.4). Without it a window in front, which Windows shows without
+/// its compositor (independent flip), has each frame wait for a refresh with
+/// two buffers: frame times are rounded up to whole refreshes.
+/// trustno1-coder/VIctory-NVIDIA 8fc2254 measured about 2 fps more (its one
+/// PC). On a G-SYNC or FreeSync screen nothing tears; on others a frame may.
+fn tearing(factory: &IDXGIFactory2) -> bool {
+    if !victory_lucia::on("VICTORY_TEARING") {
+        return false;
+    }
+    let Ok(factory) = factory.cast::<IDXGIFactory5>() else { return false };
+    let mut allowed = windows::core::BOOL(0);
+    // SAFETY: a BOOL-sized answer for this feature.
+    let asked = unsafe {
+        factory.CheckFeatureSupport(
+            DXGI_FEATURE_PRESENT_ALLOW_TEARING,
+            (&raw mut allowed).cast(),
+            size_of_val(&allowed) as u32,
+        )
+    };
+    asked.is_ok() && allowed.as_bool()
+}
+
+/// The swap chain's flags for [`tearing`].
+fn chain_flags(tearing: bool) -> DXGI_SWAP_CHAIN_FLAG {
+    if tearing { DXGI_SWAP_CHAIN_FLAG_ALLOW_TEARING } else { DXGI_SWAP_CHAIN_FLAG(0) }
 }
 
 /// The frame rate, shown in the window's caption every second and logged
@@ -10042,7 +10079,7 @@ impl Host {
             // SAFETY: no back buffer is held; every submission was waited for.
             let resized = unsafe {
                 p.swap_chain
-                    .ResizeBuffers(BUFFERS, width, height, format, DXGI_SWAP_CHAIN_FLAG(0))
+                    .ResizeBuffers(BUFFERS, width, height, format, chain_flags(p.tearing))
             };
             match resized {
                 Ok(()) => {
@@ -10267,7 +10304,19 @@ impl Host {
                 },
             );
             let called = crate::streamline::present_called(&presenting);
-            let presented = p.swap_chain.Present(0, DXGI_PRESENT(0)).is_ok();
+            let flags = if p.presents_tearing { DXGI_PRESENT_ALLOW_TEARING } else { DXGI_PRESENT(0) };
+            let mut shown = p.swap_chain.Present(0, flags);
+            if shown.is_err() && p.presents_tearing {
+                // (A white window on an RTX 5070 at 1440p, VIctory-NVIDIA
+                // 8fc2254: presents that may tear were not shown.)
+                tracing::warn!(code = %shown, frame, "lucia: a present shown at once was refused; presenting at the next refresh for the rest of the run");
+                p.presents_tearing = false;
+                shown = p.swap_chain.Present(0, DXGI_PRESENT(0));
+            } else if shown.is_err() && p.tearing && !p.present_refused {
+                p.present_refused = true;
+                tracing::warn!(code = %shown, frame, "lucia: a present was refused (logged once)");
+            }
+            let presented = shown.is_ok();
             crate::streamline::present_returned(called);
             crate::streamline::present_ends(presenting);
             showing.next("the frame meter");
@@ -10303,6 +10352,10 @@ impl Host {
         // SAFETY: plain object creation for our window.
         unsafe {
             let factory: IDXGIFactory2 = CreateDXGIFactory2(DXGI_CREATE_FACTORY_FLAGS(0))?;
+            let tearing = tearing(&factory);
+            if tearing {
+                tracing::info!("lucia: swap chain shows frames as soon as presented (VICTORY_TEARING)");
+            }
             let desc = DXGI_SWAP_CHAIN_DESC1 {
                 Width: width,
                 Height: height,
@@ -10314,6 +10367,7 @@ impl Host {
                 BufferUsage: DXGI_USAGE_RENDER_TARGET_OUTPUT,
                 BufferCount: BUFFERS,
                 SwapEffect: DXGI_SWAP_EFFECT_FLIP_DISCARD,
+                Flags: chain_flags(tearing).0 as u32,
                 ..Default::default()
             };
             // With frame generation, through Streamline's factory proxy and
@@ -10359,6 +10413,9 @@ impl Host {
                 meter: Meter::new(),
                 composer: None,
                 panel: panel::Panel::new(),
+                tearing,
+                presents_tearing: tearing,
+                present_refused: false,
             })
         }
     }
@@ -11797,7 +11854,15 @@ mod batch {   // Batch::texture_due lives here; `mod tests` is already taken at 
 /// lucia: the frame-timings CSV and the frame times' spread.
 #[cfg(test)]
 mod lucia_meter_tests {
-    use super::{PresentTimings, Spread, spread};
+    use super::{PresentTimings, Spread, chain_flags, spread};
+    use windows::Win32::Graphics::Dxgi::{DXGI_SWAP_CHAIN_FLAG, DXGI_SWAP_CHAIN_FLAG_ALLOW_TEARING};
+
+    /// lucia: without tearing the swap chain's flags are pre.4's (none).
+    #[test]
+    fn swap_chain_flags_follow_tearing() {
+        assert_eq!(chain_flags(false), DXGI_SWAP_CHAIN_FLAG(0));
+        assert_eq!(chain_flags(true), DXGI_SWAP_CHAIN_FLAG_ALLOW_TEARING);
+    }
 
     #[test]
     fn the_spread_of_even_and_uneven_frames() {
