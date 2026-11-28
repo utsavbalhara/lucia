@@ -67,6 +67,13 @@ pub struct Switch {
 /// Every lucia switch.
 pub const SWITCHES: &[Switch] = &[
     Switch {
+        var: "VICTORY_BUDGET_PACK",
+        group: Some((Group::Memory, "1")),
+        default: None,
+        shader: false,
+        what: "host lists' 256-byte indirect budgets share 64 KiB buffers instead of one committed buffer each (trustno1-coder/VIctory-NVIDIA 64d4931, skornuta's memory stack)",
+    },
+    Switch {
         var: "VICTORY_ALLOCATOR_TRIM",
         group: Some((Group::Memory, "1")),
         default: None,
