@@ -20,9 +20,12 @@ from collections import Counter
 
 
 def warnings(path):
-    """(file, lint) -> count, from cargo's JSON messages."""
+    """(file, lint) -> count, from cargo's JSON messages; None when cargo did
+    not get to the end (it stopped before building: a lock file it may not
+    change, a manifest it cannot read), which must not pass as "no warnings"."""
     seen = set()
     counts = Counter()
+    finished = False
     with open(path, encoding="utf-8", errors="replace") as f:
         for line in f:
             line = line.strip()
@@ -31,6 +34,9 @@ def warnings(path):
             try:
                 m = json.loads(line)
             except json.JSONDecodeError:
+                continue
+            if m.get("reason") == "build-finished":
+                finished = True
                 continue
             if m.get("reason") != "compiler-message":
                 continue
@@ -51,7 +57,7 @@ def warnings(path):
                 continue
             seen.add(key)
             counts[(name, code or ("error: " + msg.get("message", "")[:80]))] += 1
-    return counts
+    return counts if finished else None
 
 
 def main(argv):
@@ -59,6 +65,9 @@ def main(argv):
         print(__doc__)
         return 2
     now = warnings(argv[1])
+    if now is None:
+        print(f"clippy ratchet: {argv[1]} has no build-finished message: cargo stopped before it built (see its log)")
+        return 1
     baseline_path = argv[2]
     if "--update" in argv[3:]:
         rows = [{"file": f, "lint": l, "count": n} for (f, l), n in sorted(now.items())]
