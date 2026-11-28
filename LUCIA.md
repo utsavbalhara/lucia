@@ -21,5 +21,58 @@ warning (`ci/lucia/clippy_ratchet.py`, baselines in `ci/lucia/`).
 
 ## Changes
 
+Every number in a source's notes is that author's own, from one PC.
+
+### Testing tools (batch 0)
+| Change | Switch | Default | From |
+|---|---|---|---|
+| CSV of every presented frame, with VRAM budget and use | `VICTORY_FRAME_TIMINGS_FILE=<new file>` | off | froceurd-ai/foxhound bc79840be |
+| Frame-time spread in the log (median, p95, p99, longest) | `VICTORY_FRAME_SPREAD` | on | trustno1-coder/VIctory-NVIDIA 9fed897 |
+| F3 numbers panel in release builds (hidden until F3) | `VICTORY_LUCIA_PANEL` | on | trustno1-coder/VIctory-NVIDIA 35c1560 |
+| Card-memory queries per frame in the log | `VICTORY_MEMORY_QUERIES` | on | lucia |
+| Texture-pool stats every 5 s | `VICTORY_POOL_STATS` | off | trustno1-coder/VIctory-NVIDIA ecfa1a6 |
+
+### Changes (batch 1)
 | Change | Switch | Default | Group | From |
 |---|---|---|---|---|
+| VRAM headroom: no new texture block or speculative texture past budget less headroom; idle copies go first | `VICTORY_VRAM_HEADROOM_MB` | off | memory (384) | froceurd-ai/foxhound bc79840be |
+| Texture blocks of 16 or 32 MiB | `VICTORY_TEXTURE_BLOCK_MB` | off (64) | memory (32) | froceurd-ai/foxhound bc79840be |
+| Present without waiting for the refresh (tearing) | `VICTORY_TEARING` | off | cpu | trustno1-coder/VIctory-NVIDIA 8fc2254 |
+| Placed buffer views keep their first element (no clothing swaps) | `VICTORY_PLACED_NO_FOLD` | off | fixes | trustno1-coder/VIctory-NVIDIA 64d4931 |
+| Scene at a lower scale through the temporal renderer (Series S, no upscaler) | `VICTORY_RENDER_SCALE=0.2..1` | off | none | froceurd-ai/foxhound bc79840be |
+| Leave out the water's tiled light | `VICTORY_WATER_LIGHT=0` | off | none | after trustno1-coder/VIctory-NVIDIA 35c1560 |
+| Audio: TVs, phone calls, reverb (DSP convolutions) | `VICTORY_DSP_CONVOLVE` | on | none | trustno1-coder/VIctory-NVIDIA eca45ac |
+| At most a million ownerless view entries (RAM-leak backstop) | `VICTORY_OWNERLESS_VIEWS` | on (1048576) | none | trustno1-coder/VIctory-NVIDIA 89fd936 |
+| PS5 pads over HID | `VICTORY_DUALSENSE` | on (auto) | none | trustno1-coder/VIctory-NVIDIA 025abd3 |
+| Skip Bink movies (1: once-only, all: looping too) | `VICTORY_SKIP_BINK` | off | none | trustno1-coder/VIctory-NVIDIA e31f474 |
+| NVIDIA: 2-D group threads from a counter | `VICTORY_THREAD_TICKET=1` | off | shader switch | trustno1-coder/VIctory-NVIDIA 854f57f |
+| Underwater transmission translates on NVIDIA | `VICTORY_UNDERWATER_WAVE32=1` | off | shader switch | foxhound pull request #16 |
+| Three small translator fixes | `VICTORY_SHADER_FIXES=1` | off | shader switch | trustno1-coder/VIctory-NVIDIA 0745a5d, feb90ad, c1d8179 |
+
+Shader switches change translations, so they are never in a group. Setting
+one translates the title's shaders again once.
+
+### Fixes without a switch
+These only change cases that crashed, leaked, raced, wrapped or ignored an
+error, so `VICTORY_LUCIA=off` keeps them. Each is its author's commit, as
+taken from trustno1-coder/VIctory-NVIDIA:
+
+- Descriptor slots of split submissions given back (cccw, #1320).
+- The texture a placed view aliases is pinned while copied (CuteBooty).
+- Timestamp slots are fenced before reuse (krofty).
+- XMem page numbers reused before they pass the title's 21 bits (illuminatedfellow).
+- A view moved to a tiled level keeps its minimum LOD (fxceless).
+- A panicking pipeline build is refused and its worker carries on (fxceless).
+- Multisampled block-compressed layouts refused (Damokles2).
+- Console texture formats 189-191 (uiliannn).
+- A save version that cannot be removed no longer fails its container (fxceless).
+- GetModuleFileName clears the last error (Maraco91).
+- `pending_with` completes its own call (Diego Casares).
+- The loader no longer overflows on RVAs past 4 GiB (Diego Casares).
+- Fence waits report failures (DexNom).
+- A parallel compare's first cut no longer wraps (Sinan Mutlu).
+- The up-copy check forgets copies that are gone (DiosET3RN0).
+- An out-of-range scalar code is a translation error, not a panic (illuminatedfellow).
+
+Because the translator's source changed, any lucia build translates the
+title's shaders again once, `VICTORY_LUCIA=off` or not.
