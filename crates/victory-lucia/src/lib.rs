@@ -67,6 +67,13 @@ pub struct Switch {
 /// Every lucia switch.
 pub const SWITCHES: &[Switch] = &[
     Switch {
+        var: "VICTORY_ALLOCATOR_TRIM",
+        group: Some((Group::Memory, "1")),
+        default: None,
+        shader: false,
+        what: "command allocators taken anew at resets once VICTORY_ALLOCATOR_TRIM_S (30) seconds old, idle lists and spare scratch chunks freed: RAM back (trustno1-coder/VIctory-NVIDIA 64d4931, skornuta's memory stack)",
+    },
+    Switch {
         var: "VICTORY_RT_SKIN_SKIP",
         group: Some((Group::Gpu, "1")),
         default: None,

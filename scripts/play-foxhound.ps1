@@ -116,6 +116,7 @@ if (-not $NoPrepare) {
         # of the stamp, as the launcher's NotOfShaders (crates/victory-lucia holds both to its table).
         $notOfShaders = @(
             'VICTORY_LUCIA',
+            'VICTORY_ALLOCATOR_TRIM',
             'VICTORY_DSP_CONVOLVE',
             'VICTORY_DUALSENSE',
             'VICTORY_FRAME_SPREAD',
