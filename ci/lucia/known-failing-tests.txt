@@ -1,0 +1,7 @@
+# Tests of foxhound 0.2.0-pre.4 that fail on a GitHub windows-latest runner
+# before any lucia change (lucia CI run of 6c2dda5, 28 Nov 2026: 412 passed,
+# 3 failed, 36 ignored in victory-gpu). The runner has no GPU: these use
+# WARP, Microsoft's software device.
+victory_gpu::indirect::tests::host_list_budget_starts_empty_at_each_submission
+victory_gpu::indirect::tests::warp_batch_charges_every_execution
+victory_gpu::pipeline::host::tests::depth_bounds_pipeline_loads_and_filters_draws

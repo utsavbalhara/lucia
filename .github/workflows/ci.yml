@@ -30,7 +30,7 @@ jobs:
       # lucia: foxhound 0.2.0-pre.4 does not pass `-D warnings` on rustc 1.98.1
       # (its own CI fails there). A change may not ADD a warning: the count of
       # each (file, lint) may not go up from ci/lucia/clippy-baseline-*.json.
-      - name: Clippy ratchet's own tests
+      - name: The ratchets' own tests
         run: python -B -m unittest discover -s ci/lucia -v
       - name: Clippy (ratchet)
         shell: bash
@@ -47,10 +47,14 @@ jobs:
         shell: pwsh
         run: ./scripts/build-launcher.ps1
       # Includes xtask's repository_passes_policy, the asset-policy check.
-      - name: Tests
+      # lucia: three of foxhound pre.4's tests already fail on this runner
+      # (ci/lucia/known-failing-tests.txt); a change may not make another fail.
+      - name: Tests (ratchet)
         if: ${{ !cancelled() }}
         shell: bash
-        run: cargo test --workspace --locked --no-fail-fast 2>&1 | tee "$RUNNER_TEMP/tests.log"; exit ${PIPESTATUS[0]}
+        run: |
+          cargo test --workspace --locked --no-fail-fast 2>&1 | tee "$RUNNER_TEMP/tests.log" || true
+          python -B ci/lucia/test_ratchet.py "$RUNNER_TEMP/tests.log" ci/lucia/known-failing-tests.txt
       # What clippy and the tests said, for updating the baselines from Windows' own view.
       - name: Keep the reports
         if: ${{ always() }}
