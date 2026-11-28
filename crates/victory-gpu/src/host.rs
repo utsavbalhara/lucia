@@ -455,11 +455,37 @@ fn sweep() {
     if crate::residency::pressured() {
         trim_spare_chunks();
     }
-    crate::pool::room(host().and_then(|h| h.video_memory()));
+    let memory = host().and_then(|h| h.video_memory());
+    // lucia: this reading, kept for the frame-timings CSV and the panel
+    // (`lucia_memory`), so that they ask the card nothing of their own.
+    if let Some([budget, used, ..]) = memory {
+        LUCIA_MEMORY[0].store(budget, Ordering::Relaxed);
+        LUCIA_MEMORY[1].store(used, Ordering::Relaxed);
+    }
+    crate::pool::room(memory);
     crate::pipeline::trim_library();
     crate::shadow::let_go_idle();
     crate::texture::let_go_idle();
     crate::resource::let_go_idle();
+}
+
+/// lucia: the card's memory budget and use in bytes as [`sweep`] last read
+/// them (once a second; 0 before the first reading).
+static LUCIA_MEMORY: [std::sync::atomic::AtomicU64; 2] = [const { std::sync::atomic::AtomicU64::new(0) }; 2];
+
+/// lucia: [`LUCIA_MEMORY`].
+pub(crate) fn lucia_memory() -> [u64; 2] {
+    [0, 1].map(|i| LUCIA_MEMORY[i].load(Ordering::Relaxed))
+}
+
+/// lucia: calls of [`Host::video_memory`] since the last frame-rate line
+/// (`VICTORY_MEMORY_QUERIES`, on by default): each is two
+/// `QueryVideoMemoryInfo` calls into the system.
+static MEMORY_QUERIES: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
+
+fn count_memory_queries() -> bool {
+    static ON: OnceLock<bool> = OnceLock::new();
+    *ON.get_or_init(|| victory_lucia::on("VICTORY_MEMORY_QUERIES"))
 }
 
 /// The number of the newest submission begun, and of the newest of which all
@@ -875,6 +901,10 @@ pub(crate) fn host() -> Option<&'static Host> {
 }
 
 fn create() -> windows::core::Result<Host> {
+    // lucia: which of its changes are on, and why (`victory_lucia::summary`).
+    for line in victory_lucia::summary() {
+        tracing::info!("{line}");
+    }
     // SAFETY: plain D3D12 object creation with valid descriptions.
     unsafe {
         // The debug layer only in builds with diagnostics.
@@ -3905,7 +3935,7 @@ pub(crate) mod aside;
 pub(crate) mod awake;
 mod card_steps;
 pub(crate) mod indirects;
-#[cfg(feature = "diagnostics")]
+// lucia: in release builds too (`panel::enabled`).
 mod panel;
 mod place;
 mod send;
@@ -9330,7 +9360,6 @@ struct Presenter {
     hwnd: HWND,
     meter: Meter,
     composer: Option<crate::compose::Composer>,
-    #[cfg(feature = "diagnostics")]
     panel: panel::Panel,
 }
 
@@ -9345,6 +9374,94 @@ struct Meter {
     logged: std::time::Instant,
     /// The caption the window had, once read.
     caption: Option<Vec<u16>>,
+    /// lucia: the last present counted, and the intervals between presents
+    /// since the last frame-rate line in ms (`VICTORY_FRAME_SPREAD`; `None`
+    /// off): what the average hides.
+    last: std::time::Instant,
+    intervals: Option<Vec<f32>>,
+    /// lucia: `VICTORY_FRAME_TIMINGS_FILE`.
+    timings: Option<PresentTimings>,
+}
+
+/// lucia: every presented frame as a line of a CSV file named by
+/// `VICTORY_FRAME_TIMINGS_FILE` (a new file: an existing one is not written
+/// over), buffered and written out once a second, so that a run's frames can
+/// be compared with another's. After froceurd-ai/foxhound bc79840be, with the
+/// card's memory budget and use (MB) as `sweep` last read them, asking the
+/// card nothing of its own.
+struct PresentTimings {
+    file: std::io::BufWriter<std::fs::File>,
+    previous: Option<std::time::Instant>,
+}
+
+impl PresentTimings {
+    const HEADER: &'static str = "frame,interval_us,queued_pipelines,vram_budget_mb,vram_used_mb";
+
+    fn open() -> Option<Self> {
+        use std::io::Write;
+        let path = victory_lucia::get("VICTORY_FRAME_TIMINGS_FILE")?;
+        let path = std::path::Path::new(&path);
+        let result = std::fs::OpenOptions::new().write(true).create_new(true).open(path).and_then(|file| {
+            let mut file = std::io::BufWriter::new(file);
+            writeln!(file, "{}", Self::HEADER)?;
+            Ok(Self { file, previous: None })
+        });
+        match result {
+            Ok(timings) => {
+                tracing::info!(path = %path.display(), "lucia: every presented frame goes to this CSV file");
+                Some(timings)
+            }
+            Err(error) => {
+                tracing::warn!(%error, path = %path.display(), "lucia: could not record per-present timings");
+                None
+            }
+        }
+    }
+
+    fn row(frame: u64, interval_us: u128, pipelines: u64, [budget, used]: [u64; 2]) -> String {
+        format!("{frame},{interval_us},{pipelines},{},{}", budget >> 20, used >> 20)
+    }
+
+    fn record(&mut self, frame: u64, now: std::time::Instant) -> std::io::Result<()> {
+        use std::io::Write;
+        if let Some(previous) = self.previous.replace(now) {
+            let row = Self::row(frame, (now - previous).as_micros(), crate::pipeline::making(), lucia_memory());
+            writeln!(self.file, "{row}")?;
+        }
+        Ok(())
+    }
+}
+
+/// lucia: the spread of the frame times in `intervals` (ms): the median, the
+/// 95th and 99th percentile, the longest, and how many took over 50 and over
+/// 100 ms. After trustno1-coder/VIctory-NVIDIA 9fed897 (by shawn).
+#[derive(Debug, PartialEq)]
+struct Spread {
+    frames: usize,
+    median: f32,
+    p95: f32,
+    p99: f32,
+    longest: f32,
+    over_50: usize,
+    over_100: usize,
+}
+
+fn spread(intervals: &mut [f32]) -> Option<Spread> {
+    if intervals.is_empty() {
+        return None;
+    }
+    intervals.sort_unstable_by(f32::total_cmp);
+    let at = |q: f32| intervals[((intervals.len() - 1) as f32 * q).round() as usize];
+    let over = |ms: f32| intervals.iter().filter(|&&t| t > ms).count();
+    Some(Spread {
+        frames: intervals.len(),
+        median: at(0.5),
+        p95: at(0.95),
+        p99: at(0.99),
+        longest: intervals[intervals.len() - 1],
+        over_50: over(50.0),
+        over_100: over(100.0),
+    })
 }
 
 impl Meter {
@@ -9358,17 +9475,20 @@ impl Meter {
             drawn: crate::draw::drawn(),
             logged: now,
             caption: None,
+            last: now,
+            intervals: victory_lucia::on("VICTORY_FRAME_SPREAD").then(|| Vec::with_capacity(512)),
+            timings: PresentTimings::open(),
         }
     }
 
     /// Whether the next frame counted makes the frame-rate line.
-    #[cfg(feature = "diagnostics")]
     fn line_due(&self) -> bool {
         self.since.elapsed() >= std::time::Duration::from_secs(1)
     }
 
-    /// Counts a presented frame.
-    fn frame(&mut self, hwnd: HWND) {
+    /// Counts a presented frame (`frame`: its number; `presented`: whether the
+    /// swap chain took it).
+    fn frame(&mut self, hwnd: HWND, frame: u64, presented: bool) {
         #[cfg(feature = "diagnostics")]
         tracing::debug!(target: "victory_gpu::frame", token = crate::frame::current(), "present");
         #[cfg(feature = "diagnostics")]
@@ -9378,7 +9498,22 @@ impl Meter {
         {
             self.copy_stats_frames += 1;
         }
-        let elapsed = self.since.elapsed();
+        let now = std::time::Instant::now();
+        if let Some(intervals) = &mut self.intervals {
+            intervals.push((now - self.last).as_secs_f32() * 1000.0);
+        }
+        self.last = now;
+        let elapsed = now - self.since;
+        if let Some(timings) = &mut self.timings {
+            let result = if presented { timings.record(frame, now) } else { Ok(()) };
+            if let Err(error) = result.and_then(|_| {
+                use std::io::Write;
+                if elapsed >= std::time::Duration::from_secs(1) { timings.file.flush() } else { Ok(()) }
+            }) {
+                tracing::warn!(%error, "lucia: stopped recording per-present timings");
+                self.timings = None;
+            }
+        }
         if elapsed < std::time::Duration::from_secs(1) {
             return;
         }
@@ -9388,6 +9523,26 @@ impl Meter {
         let ms = elapsed.as_secs_f64() * 1000.0 / frames;
         let draws = (drawn - self.drawn) as f64 / frames;
         (self.since, self.frames, self.drawn) = (std::time::Instant::now(), 0, drawn);
+        if let Some(s) = self.intervals.as_mut().and_then(|i| spread(i)) {
+            tracing::info!(
+                target: "victory_gpu::frame_times",
+                "frame times: {} frames, median {:.1} ms, p95 {:.1}, p99 {:.1}, longest {:.1}; {} over 50 ms, {} over 100 ms",
+                s.frames,
+                s.median,
+                s.p95,
+                s.p99,
+                s.longest,
+                s.over_50,
+                s.over_100
+            );
+        }
+        if let Some(i) = &mut self.intervals {
+            i.clear();
+        }
+        if count_memory_queries() {
+            let queries = MEMORY_QUERIES.swap(0, Ordering::Relaxed) as f64 / frames;
+            tracing::info!(target: "victory_gpu::lucia", "card-memory queries (QueryVideoMemoryInfo, two each): {queries:.1} a frame");
+        }
         // Of a frame, ms preparing submissions and ms waiting for the GPU.
         let [cpu, gpu] = [0, 1].map(|i| {
             SUBMISSION_US[i].swap(0, Ordering::Relaxed) as f64 / 1000.0 / frames
@@ -10059,7 +10214,6 @@ impl Host {
             } else {
                 crate::popwatch::take(&self.device, list, texture)
             };
-            #[cfg(feature = "diagnostics")]
             p.panel.draw(self, copy, &back, (width, height), format);
             #[cfg(not(feature = "diagnostics"))]
             let _ = frame;
@@ -10108,6 +10262,9 @@ impl Host {
             let mut showing = crate::timeline::span("the host's Present");
             // A first start's frames that lack the pipelines being made: the
             // last whole picture stays (`crate::pipeline::hold_present`).
+            // lucia: a held frame is not presented, so the frame-timings file
+            // leaves it out.
+            let mut presented = false;
             if !crate::pipeline::hold_present() {
                 // Frame generation: the frame's markers, constants and tags.
                 let presenting = crate::streamline::present_begins(
@@ -10119,14 +10276,13 @@ impl Host {
                     },
                 );
                 let called = crate::streamline::present_called(&presenting);
-                let _ = p.swap_chain.Present(0, DXGI_PRESENT(0));
+                presented = p.swap_chain.Present(0, DXGI_PRESENT(0)).is_ok();
                 crate::streamline::present_returned(called);
                 crate::streamline::present_ends(presenting);
             }
             showing.next("the frame meter");
-            #[cfg(feature = "diagnostics")]
             p.panel.frame(p.meter.line_due());
-            p.meter.frame(p.hwnd);
+            p.meter.frame(p.hwnd, frame, presented);
             showing.end();
             #[cfg(feature = "diagnostics")]
             return Some(probe.is_some_and(|b| crate::capture::black(&b)));
@@ -10212,7 +10368,6 @@ impl Host {
                 hwnd,
                 meter: Meter::new(),
                 composer: None,
-                #[cfg(feature = "diagnostics")]
                 panel: panel::Panel::new(),
             })
         }
@@ -10272,6 +10427,9 @@ impl Host {
     /// PC's memory shared with the card (where the system moves what does
     /// not fit on the card).
     pub(crate) fn video_memory(&self) -> Option<[u64; 4]> {
+        if count_memory_queries() {
+            MEMORY_QUERIES.fetch_add(1, Ordering::Relaxed);
+        }
         let adapter = self.adapter.as_ref()?;
         let mut own = DXGI_QUERY_VIDEO_MEMORY_INFO::default();
         let mut shared = DXGI_QUERY_VIDEO_MEMORY_INFO::default();
@@ -11654,3 +11812,34 @@ mod batch {   // Batch::texture_due lives here; `mod tests` is already taken at 
     }
 }
 
+/// lucia: the frame-timings CSV and the frame times' spread.
+#[cfg(test)]
+mod lucia_meter_tests {
+    use super::{PresentTimings, Spread, spread};
+
+    #[test]
+    fn the_spread_of_even_and_uneven_frames() {
+        assert_eq!(spread(&mut []), None);
+        let mut even = vec![33.3; 30];
+        let s = spread(&mut even).unwrap();
+        assert_eq!((s.frames, s.median, s.longest, s.over_50), (30, 33.3, 33.3, 0));
+        let mut uneven: Vec<f32> = (0..100).map(|i| if i % 10 == 9 { 120.0 } else { 20.0 }).collect();
+        let s = spread(&mut uneven).unwrap();
+        assert_eq!(s.median, 20.0);
+        assert_eq!(s.p95, 120.0);
+        assert_eq!(s.longest, 120.0);
+        assert_eq!((s.over_50, s.over_100), (10, 10));
+        let mut one = vec![70.0];
+        assert_eq!(
+            spread(&mut one),
+            Some(Spread { frames: 1, median: 70.0, p95: 70.0, p99: 70.0, longest: 70.0, over_50: 1, over_100: 0 })
+        );
+    }
+
+    #[test]
+    fn a_csv_row_has_every_column_of_the_header() {
+        let row = PresentTimings::row(7, 33_333, 2, [5_800 << 20, 4_100 << 20]);
+        assert_eq!(row, "7,33333,2,5800,4100");
+        assert_eq!(row.split(',').count(), PresentTimings::HEADER.split(',').count());
+    }
+}
