@@ -123,6 +123,7 @@ if (-not $NoPrepare) {
             'VICTORY_FRAME_SPREAD',
             'VICTORY_FRAME_TIMINGS_FILE',
             'VICTORY_LUCIA_PANEL',
+            'VICTORY_MEMORY_CACHE_US',
             'VICTORY_MEMORY_QUERIES',
             'VICTORY_OWNERLESS_VIEWS',
             'VICTORY_PLACED_NO_FOLD',

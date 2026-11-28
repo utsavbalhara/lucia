@@ -67,6 +67,13 @@ pub struct Switch {
 /// Every lucia switch.
 pub const SWITCHES: &[Switch] = &[
     Switch {
+        var: "VICTORY_MEMORY_CACHE_US",
+        group: Some((Group::Cpu, "1000")),
+        default: None,
+        shader: false,
+        what: "a reading of the card's memory this many microseconds old is given again instead of two more QueryVideoMemoryInfo calls (lucia)",
+    },
+    Switch {
         var: "VICTORY_SLOT_EVICT",
         group: Some((Group::Memory, "1")),
         default: None,
