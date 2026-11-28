@@ -49,6 +49,22 @@ Every number in a source's notes is that author's own, from one PC.
 | Underwater transmission translates on NVIDIA | `VICTORY_UNDERWATER_WAVE32=1` | off | shader switch | foxhound pull request #16 |
 | Three small translator fixes | `VICTORY_SHADER_FIXES=1` | off | shader switch | trustno1-coder/VIctory-NVIDIA 0745a5d, feb90ad, c1d8179 |
 
+### Changes (batches 2 and 3)
+| Change | Switch | Default | Group | From |
+|---|---|---|---|---|
+| Ray-tracing-only skinning passes left out (builder off) | `VICTORY_RT_SKIN_SKIP` | off | gpu | edsuuu/VI-BR-PORT ab4571df, 1556de82 |
+| Command allocators taken anew; idle lists and spare chunks freed | `VICTORY_ALLOCATOR_TRIM` | off | memory | trustno1-coder/VIctory-NVIDIA 64d4931 (skornuta's memory stack) |
+| Indirect budgets share 64 KiB buffers | `VICTORY_BUDGET_PACK` | off | memory | trustno1-coder/VIctory-NVIDIA 64d4931 (skornuta's memory stack) |
+| Idle texture copies go under pressure though slots show them | `VICTORY_SLOT_EVICT` | off | memory | trustno1-coder/VIctory-NVIDIA 64d4931 (skornuta's memory stack) |
+| A card-memory reading up to 1 ms old given again | `VICTORY_MEMORY_CACHE_US` | off | cpu (1000) | lucia |
+| Room kept for render targets | `VICTORY_CARD_ROOM_FOR_TARGETS_MB` | 3072 | memory (1536) | pre.4's switch, froceurd-ai/foxhound bc79840be's value |
+
+### Not taken yet, and why
+- **Guards lock and journal in parts** (edsuuu/VI-BR-PORT accf24b1b, 43afb5a27; foxhound issue #8). 14 of port 6's 48 hunks do not fit pre.4's newer `watch.rs`, and port 7 does not apply. It is a concurrency rewrite that only hardware can judge. Take it if the laptop's F3 panel shows the submitting thread busy with guard waits.
+- **Compare every N submissions** (VI-BR-PORT bd9a382fa, b817ae6f5). It needs VI-BR-PORT's own compare-tracking (`host/heat.rs`, about 900 lines over five commits). Take it if the card's compares show up large.
+- **Heap-slot walk on a worker** (KevinPratap/ApexVI 284975c13; its author marked it untested) and **CopiedPages** (TaynanGT/Vice-Tay db28bb874; 1,835 lines, no number). Only if the panel or frame line shows those costs.
+- **Window present fix** (VIctory-NVIDIA 3f054e4): does not apply.
+
 Shader switches change translations, so they are never in a group. Setting
 one translates the title's shaders again once.
 
