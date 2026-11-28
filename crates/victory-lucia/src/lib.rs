@@ -67,6 +67,13 @@ pub struct Switch {
 /// Every lucia switch.
 pub const SWITCHES: &[Switch] = &[
     Switch {
+        var: "VICTORY_RT_SKIN_SKIP",
+        group: Some((Group::Gpu, "1")),
+        default: None,
+        shader: false,
+        what: "the 30 CSComputeSkinning* passes, which only feed the ray-tracing structures, are left out while the structure builder is off (edsuuu/VI-BR-PORT ab4571df, 1556de82)",
+    },
+    Switch {
         var: "VICTORY_SHADER_FIXES",
         group: None,
         default: None,

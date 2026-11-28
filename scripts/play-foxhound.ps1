@@ -124,6 +124,7 @@ if (-not $NoPrepare) {
             'VICTORY_PLACED_NO_FOLD',
             'VICTORY_POOL_STATS',
             'VICTORY_RENDER_SCALE',
+            'VICTORY_RT_SKIN_SKIP',
             'VICTORY_SKIP_BINK',
             'VICTORY_TEARING',
             'VICTORY_TEXTURE_BLOCK_MB',

@@ -313,6 +313,48 @@ pub(crate) fn is_builder(this: This) -> bool {
     !this.is_null() && pipeline(this).builder
 }
 
+/// lucia: whether a compute container is one of the title's `bvh_skinning`
+/// programs, which pose every animated mesh (and its motion) once more only
+/// for the ray-tracing structures. The container holds its entry point's
+/// name: all 30 named `CSComputeSkinning*` in the title's shader file are
+/// `bvh_skinning`'s; the picture's own skinning is `CS_PedStandardSkinning*`,
+/// `CS_PosOnlyLodSkinning*` and the cloth's `computeclothSkinning`. From
+/// edsuuu/VI-BR-PORT ab4571df and 1556de82.
+#[cfg(windows)]
+fn skins_for_rays(bytes: &[u8]) -> bool {
+    const NAME: &[u8] = b"CSComputeSkinning";
+    bytes.windows(NAME.len()).any(|w| w == NAME)
+}
+
+#[cfg(all(test, windows))]
+#[test]
+fn ray_skinning_programs_are_known_by_name() {
+    assert!(skins_for_rays(b"..\0CSComputeSkinningRigidVelocity_1c34db0a_Wrapped\0.."));
+    assert!(!skins_for_rays(b"..\0CS_PedStandardSkinning_3_00aa11bb_Wrapped\0.."));
+    assert!(!skins_for_rays(b"..\0CS_PosOnlyLodSkinning_1_00aa11bb_Wrapped\0.."));
+    assert!(!skins_for_rays(b"computeclothSkinning"));
+}
+
+/// lucia: whether a dispatch of `this` is left out because it only feeds the
+/// ray-tracing structures, which nothing builds while the structure builder
+/// is off (`VICTORY_BVH_BUILDER`, off by default): `VICTORY_RT_SKIN_SKIP`
+/// (the gpu group). VI-BR-PORT measured 6.8 -> 10.2 fps median in the opening
+/// cutscene on an RTX 4060 Ti, the picture unchanged (its one PC; it also had
+/// every ray answered as a miss, which pre.4 has no need of: without the
+/// builder no program here walks the structures). These look like the
+/// "skinning passes" `crate::host::card_steps` names, whose writes through
+/// the 174 MB heap view other steps of the submission wait for: if so, left
+/// out, the submitting thread waits less too.
+#[cfg(windows)]
+pub(crate) fn skips_rt_skin(this: This) -> bool {
+    static ON: OnceLock<bool> = OnceLock::new();
+    !this.is_null()
+        && pipeline(this).rt_skin
+        && *ON.get_or_init(|| {
+            victory_lucia::on("VICTORY_RT_SKIN_SKIP") && std::env::var_os("VICTORY_BVH_BUILDER").is_none_or(|v| v != "1")
+        })
+}
+
 /// A stage of the builder was dropped after all: none runs for the rest of
 /// this frame and the next (what it fed is not there).
 #[cfg(windows)]
@@ -421,6 +463,10 @@ struct Pipeline {
     /// One of the ray-tracing structure builder's ([`Builder`]).
     #[cfg(windows)]
     builder: bool,
+    /// lucia: one of the title's skinning passes for the ray-tracing
+    /// structures ([`skins_for_rays`]).
+    #[cfg(windows)]
+    rt_skin: bool,
 }
 const _: () = assert!(offset_of!(Pipeline, packet) == 0x10);
 
@@ -595,6 +641,8 @@ fn hand_out(
         host,
         #[cfg(windows)]
         builder,
+        #[cfg(windows)]
+        rt_skin: shaders.iter().any(|s| s.stage == "compute" && skins_for_rays(&s.container)),
         shaders,
         bound: std::sync::atomic::AtomicBool::new(false),
     });
