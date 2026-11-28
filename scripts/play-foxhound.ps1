@@ -110,7 +110,27 @@ if (-not $NoPrepare) {
         # Shaders: once per build and per set of switches (some change a translation; what is translated
         # already is found again, so a needless pass costs half a minute).
         $exeInfo = Get-Item $victory
-        $stamp = "$($exeInfo.Length) $($exeInfo.LastWriteTimeUtc.Ticks) $env:VICTORY_HOST_WAVE " + (($settings.GetEnumerator() | Sort-Object Name | ForEach-Object { "$($_.Name)=$($_.Value)" }) -join ' ')
+        # lucia: its group switch and the lucia switches that do not change a translation are left out
+        # of the stamp, as the launcher's NotOfShaders (crates/victory-lucia holds both to its table).
+        $notOfShaders = @(
+            'VICTORY_LUCIA',
+            'VICTORY_DSP_CONVOLVE',
+            'VICTORY_DUALSENSE',
+            'VICTORY_FRAME_SPREAD',
+            'VICTORY_FRAME_TIMINGS_FILE',
+            'VICTORY_LUCIA_PANEL',
+            'VICTORY_MEMORY_QUERIES',
+            'VICTORY_OWNERLESS_VIEWS',
+            'VICTORY_PLACED_NO_FOLD',
+            'VICTORY_POOL_STATS',
+            'VICTORY_RENDER_SCALE',
+            'VICTORY_SKIP_BINK',
+            'VICTORY_TEARING',
+            'VICTORY_TEXTURE_BLOCK_MB',
+            'VICTORY_VRAM_HEADROOM_MB',
+            'VICTORY_WATER_LIGHT'
+        )
+        $stamp = "$($exeInfo.Length) $($exeInfo.LastWriteTimeUtc.Ticks) $env:VICTORY_HOST_WAVE " + (($settings.GetEnumerator() | Where-Object { $_.Name -notin $notOfShaders } | Sort-Object Name | ForEach-Object { "$($_.Name)=$($_.Value)" }) -join ' ')
         $stampFile = Join-Path $env:LOCALAPPDATA "victory\prepared-$Build.txt"
         if ((Get-Content $stampFile -Raw -ErrorAction SilentlyContinue) -ne $stamp) {
             Write-Host 'Translating the title''s shaders (once per build: a few minutes, up to 15 on a first install; it uses the processor, not the card)...'

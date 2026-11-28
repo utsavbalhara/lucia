@@ -414,6 +414,40 @@ mod tests {
         }
     }
 
+    /// The launcher and play-foxhound.ps1 leave every lucia switch that does
+    /// not change a translation (and VICTORY_LUCIA) out of the stamp that
+    /// decides whether the title's shaders are translated again, and keep
+    /// every shader switch in it.
+    #[test]
+    fn the_launchers_stamps_leave_out_exactly_the_run_time_switches() {
+        let launcher = include_str!("../../../launcher/Launcher.cs");
+        let start = launcher
+            .find("NotOfShaders = {")
+            .expect("the launcher's NotOfShaders");
+        let launcher = &launcher[start..start + launcher[start..].find("};").unwrap()];
+        let script = include_str!("../../../scripts/play-foxhound.ps1");
+        let start = script
+            .find("$notOfShaders = @(")
+            .expect("play-foxhound.ps1's list");
+        let script = &script[start..start + script[start..].find(')').unwrap()];
+        for list in [launcher, script] {
+            assert!(
+                list.contains("\"VICTORY_LUCIA\"") || list.contains("'VICTORY_LUCIA'"),
+                "VICTORY_LUCIA"
+            );
+            for s in SWITCHES {
+                let there = list.contains(&format!("\"{}\"", s.var))
+                    || list.contains(&format!("'{}'", s.var));
+                let why = if s.shader {
+                    "a shader switch must stay in the stamp"
+                } else {
+                    "missing from a launcher's list"
+                };
+                assert_eq!(there, !s.shader, "{}: {why}", s.var);
+            }
+        }
+    }
+
     #[test]
     fn the_summary_says_why() {
         let env = |v: &str| (v == "VICTORY_POOL_STATS").then(|| "1".to_owned());
