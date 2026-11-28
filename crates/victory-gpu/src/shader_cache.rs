@@ -83,6 +83,8 @@ fn build() -> [u8; 32] {
             // lucia (trustno1-coder/VIctory-NVIDIA 854f57f): console threads
             // from a group counter in groups of several host waves.
             "VICTORY_THREAD_TICKET",
+            // lucia: three small translator fixes from VIctory-NVIDIA.
+            "VICTORY_SHADER_FIXES",
         ] {
             bytes.extend_from_slice(name.as_bytes());
             bytes.push(b'=');

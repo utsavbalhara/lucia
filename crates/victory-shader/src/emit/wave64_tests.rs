@@ -628,6 +628,8 @@ fn on_the_card(shader: &HostShader, constants: [u32; 2]) -> Option<u32> {
 /// they must be numbered by their console lane, not by the host lane.
 #[test]
 fn lanes_past_32_take_the_high_dword_of_a_mask_held_as_a_number() {
+    // lucia: the fixed form (`VICTORY_SHADER_FIXES`), for this thread.
+    lower::TEST_SHADER_FIXES.set(Some(true));
     let words = [
         0x7E0E_02FA,
         0xFFFF_B100, // v_mov_b32_dpp v7, v0 quad_perm:[1,0,3,2] row_mask:0xf bank_mask:0xf

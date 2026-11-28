@@ -1500,6 +1500,29 @@ fn ticket_on() -> bool {
     victory_lucia::on("VICTORY_THREAD_TICKET")
 }
 
+/// lucia: three small translator fixes taken from trustno1-coder/VIctory-NVIDIA
+/// (krofty 0745a5d: a one-dword scalar load keeps its bounds check under
+/// `VICTORY_SHADER_OPT`'s wide loads; Shawn feb90ad: `v_div_fixup` resolves
+/// zero and infinity operands before a NaN quotient; Diego Casares c1d8179:
+/// a wave64 program run as two host waves of 32 takes a mask's lane bit by
+/// its console lane, so lanes 32-63 read the high dword). They change what
+/// is emitted for programs that translated before, so they are off unless
+/// `VICTORY_SHADER_FIXES=1` (never in a `VICTORY_LUCIA` group; part of the
+/// shader cache key). Tests set it for their own thread.
+pub(crate) fn shader_fixes() -> bool {
+    #[cfg(test)]
+    if let Some(on) = TEST_SHADER_FIXES.get() {
+        return on;
+    }
+    victory_lucia::on("VICTORY_SHADER_FIXES")
+}
+
+#[cfg(test)]
+thread_local! {
+    /// Tests: [`shader_fixes`] for this thread, whatever the environment.
+    pub(crate) static TEST_SHADER_FIXES: std::cell::Cell<Option<bool>> = const { std::cell::Cell::new(None) };
+}
+
 pub(super) fn host_max_wave() -> u32 {
     #[cfg(test)]
     if let Some(lanes) = TEST_HOST_WAVE.get() {
@@ -4552,7 +4575,7 @@ impl<'a> Lower<'a> {
     /// This thread's console lane (0..63): its relabelled thread index (`thread_id`), whose host
     /// wave holds a 32-aligned run of console lanes. Without `exchange` or `halves`: the host lane.
     fn console_lane(&mut self) -> V {
-        if self.exchange.is_none() && self.halves.is_none() {
+        if self.exchange.is_none() && (self.halves.is_none() || !shader_fixes()) {
             return self.lane_index();
         }
         if let Some(v) = self.clane {
@@ -4931,7 +4954,7 @@ impl<'a> Lower<'a> {
     /// This lane's bit of the mask `lo`, `hi` (wave64).
     fn lane_bit(&mut self, at: usize, lo: V, hi: Option<V>) -> V {
         self.s.flags |= flags::WAVE_OPS;
-        let lane = if self.exchange.is_some() || self.halves.is_some() {
+        let lane = if self.exchange.is_some() || (self.halves.is_some() && shader_fixes()) {
             self.console_lane()
         } else {
             self.s.op(at, "waveGetLaneIndex", Attr::ReadOnly, self.s.t.i32, 111, &[])
@@ -7065,7 +7088,7 @@ impl<'a> Lower<'a> {
                 }
                 None => self.handle(site, src, false, (11, 0))?,
             };
-            if count > 1 && Self::wide_loads() {
+            if (count > 1 || !shader_fixes()) && Self::wide_loads() {
                 for (k, x) in self.raw_dwords(h, addr, count).into_iter().enumerate() {
                     self.write(inst, Reg::S(code + k as u8), x, None);
                 }
@@ -9123,14 +9146,17 @@ impl<'a> Lower<'a> {
                 let both_inf = self.s.m.bin(c, Bin::And, n_inf, d_inf);
                 let both_zero = self.s.m.bin(c, Bin::And, n_zero, d_zero);
                 let invalid = self.s.m.bin(c, Bin::Or, both_inf, both_zero);
-                // Resolve zero and infinity operands before a NaN quotient.
+                // Resolve zero and infinity operands before a NaN quotient
+                // (lucia: with `shader_fixes`; without, as pre.4).
+                let fixes = shader_fixes();
                 let make_inf = self.s.m.bin(c, Bin::Or, n_inf, d_zero);
+                let make_inf = if fixes { make_inf } else { self.s.m.bin(c, Bin::Or, make_inf, q_nan) };
                 let make_zero = self.s.m.bin(c, Bin::Or, d_inf, n_zero);
                 let signed_q = self.s.m.bin(c, Bin::Or, sign, q_abs);
                 let signed_inf = self.s.m.bin(c, Bin::Or, sign, kinf);
                 let n_qnan = self.s.m.bin(c, Bin::Or, ni, kqnan_bit);
                 let d_qnan = self.s.m.bin(c, Bin::Or, di, kqnan_bit);
-                let r = self.s.m.select(c, q_nan, signed_inf, signed_q);
+                let r = if fixes { self.s.m.select(c, q_nan, signed_inf, signed_q) } else { signed_q };
                 let r = self.s.m.select(c, make_zero, sign, r);
                 let r = self.s.m.select(c, make_inf, signed_inf, r);
                 let r = self.s.m.select(c, invalid, kneg_qnan, r);
