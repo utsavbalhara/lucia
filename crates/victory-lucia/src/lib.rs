@@ -116,6 +116,13 @@ pub const SWITCHES: &[Switch] = &[
         what: "a placed buffer view's first element is not folded into its address: clothing and caps no longer swap for single frames in cutscenes (trustno1-coder/VIctory-NVIDIA 64d4931)",
     },
     Switch {
+        var: "VICTORY_PIPELINE_WAIT_ONCE",
+        group: Some((Group::Cpu, "1")),
+        default: None,
+        shader: false,
+        what: "a slow pipeline off the screen that timed out waiting once no longer makes every later frame wait for it (tiadiff/VIctory-NVIDIA-LowStutter 9693551ce)",
+    },
+    Switch {
         var: "VICTORY_TEARING",
         group: Some((Group::Cpu, "1")),
         default: None,

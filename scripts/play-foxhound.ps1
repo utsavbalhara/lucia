@@ -126,6 +126,7 @@ if (-not $NoPrepare) {
             'VICTORY_MEMORY_CACHE_US',
             'VICTORY_MEMORY_QUERIES',
             'VICTORY_OWNERLESS_VIEWS',
+            'VICTORY_PIPELINE_WAIT_ONCE',
             'VICTORY_PLACED_NO_FOLD',
             'VICTORY_POOL_STATS',
             'VICTORY_RENDER_SCALE',

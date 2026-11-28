@@ -351,11 +351,22 @@ fn shared_budget() -> bool {
 }
 
 /// Whether a slow non-screen pipeline that timed out waiting once stops
-/// repeating per-frame waits on subsequent frames while its worker finishes
-/// (`VICTORY_PIPELINE_WAIT_ONCE=0`: wait on every frame, as before).
+/// repeating per-frame waits on subsequent frames while its worker finishes.
+/// lucia: off by default, through `victory_lucia` (the cpu group turns it on;
+/// unset or 0: wait on every frame, as foxhound).
 fn wait_once() -> bool {
+    #[cfg(test)]
+    if let Some(on) = TEST_WAIT_ONCE.get() {
+        return on;
+    }
     static ON: OnceLock<bool> = OnceLock::new();
-    *ON.get_or_init(|| std::env::var_os("VICTORY_PIPELINE_WAIT_ONCE").is_none_or(|v| v != "0"))
+    *ON.get_or_init(|| victory_lucia::on("VICTORY_PIPELINE_WAIT_ONCE"))
+}
+
+#[cfg(test)]
+thread_local! {
+    /// [`wait_once`] for this thread's tests.
+    static TEST_WAIT_ONCE: std::cell::Cell<Option<bool>> = const { std::cell::Cell::new(None) };
 }
 
 /// Waits for `p` while frame `frame` has budget left.
@@ -802,6 +813,7 @@ mod tests {
 
     #[test]
     fn slow_non_screen_pipeline_does_not_repeat_frame_waits() {
+        TEST_WAIT_ONCE.set(Some(true));
         let p = Pending::new(Vec::new(), None);
         p.queue_state.store(MAKING, Ordering::Relaxed);
         let p = Arc::new(p);
