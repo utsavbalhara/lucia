@@ -67,6 +67,13 @@ pub struct Switch {
 /// Every lucia switch.
 pub const SWITCHES: &[Switch] = &[
     Switch {
+        var: "VICTORY_TEARING",
+        group: Some((Group::Cpu, "1")),
+        default: None,
+        shader: false,
+        what: "frames shown as soon as presented (DXGI tearing / independent flip), not at the next refresh; a refused present falls back for the run (trustno1-coder/VIctory-NVIDIA 8fc2254)",
+    },
+    Switch {
         var: "VICTORY_WATER_LIGHT",
         group: None,
         default: None,
