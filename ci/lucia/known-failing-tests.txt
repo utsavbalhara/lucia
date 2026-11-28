@@ -5,3 +5,7 @@
 victory_gpu::indirect::tests::host_list_budget_starts_empty_at_each_submission
 victory_gpu::indirect::tests::warp_batch_charges_every_execution
 victory_gpu::pipeline::host::tests::depth_bounds_pipeline_loads_and_filters_draws
+# Flaky, not failing: passed in the baseline run, failed once in lucia run of
+# 4fa81d1 (which changes nothing in watch.rs): it maps a view and checks its
+# guards while other tests of the same binary change the process's guards.
+victory_gpu::watch::tests::a_block_guarded_before_we_were_told_of_its_view_can_be_written
