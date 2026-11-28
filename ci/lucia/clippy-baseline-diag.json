@@ -60,6 +60,11 @@
   "count": 1
  },
  {
+  "file": "crates/victory-gpu/src/host/card_steps.rs",
+  "lint": "clippy::manual_is_multiple_of",
+  "count": 1
+ },
+ {
   "file": "crates/victory-gpu/src/host/send.rs",
   "lint": "clippy::manual_is_multiple_of",
   "count": 2
