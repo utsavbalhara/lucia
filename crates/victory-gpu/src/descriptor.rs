@@ -1708,11 +1708,27 @@ pub(crate) extern "system" fn create_placed_uav(
 /// buffer's width made the view's own length (the bytes it reads), so
 /// views of one ring of buffers at many offsets are one shape.
 /// `VICTORY_PLACED_NORMAL=0`: kept as the title gave them, as before.
-fn normal_placed(unordered: bool, mut resource: [u32; 14], mut desc: [u32; 16]) -> ([u32; 14], [u32; 16]) {
+fn normal_placed(unordered: bool, resource: [u32; 14], desc: [u32; 16]) -> ([u32; 14], [u32; 16]) {
     static ON: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
     if !*ON.get_or_init(|| std::env::var_os("VICTORY_PLACED_NORMAL").is_none_or(|v| v != "0")) {
         return (resource, desc);
     }
+    normal_placed_folding(unordered, resource, desc, placed_fold())
+}
+
+/// lucia: whether [`normal_placed`] folds a buffer view's first element into
+/// its address (pre.4 does; `VICTORY_PLACED_NO_FOLD`, the fixes group, does
+/// not). trustno1-coder/VIctory-NVIDIA 64d4931 found that with the folding on
+/// characters' clothing and caps changed to other variants of theirs for
+/// single frames in cutscenes (the boat ride, RTX 5070, its one PC): views
+/// the title keeps apart were taken for one. The clearing of padding stays
+/// either way: it is what keeps the shapes from leaking.
+fn placed_fold() -> bool {
+    static FOLD: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
+    *FOLD.get_or_init(|| !victory_lucia::on("VICTORY_PLACED_NO_FOLD"))
+}
+
+fn normal_placed_folding(unordered: bool, mut resource: [u32; 14], mut desc: [u32; 16], fold: bool) -> ([u32; 14], [u32; 16]) {
     resource[1] = 0;
     resource[13] = 0;
     // The union's first word, and the words of the dimension's member
@@ -1750,7 +1766,7 @@ fn normal_placed(unordered: bool, mut resource: [u32; 14], mut desc: [u32; 16]) 
         *w = 0;
     }
     // A buffer view of a buffer: its first element into its address.
-    if resource[0] == 1 && desc[1] == 1 {
+    if resource[0] == 1 && desc[1] == 1 && fold {
         let (count, stride, flags) = if unordered { (desc[4], desc[5], desc[8]) } else { (desc[6], desc[7], desc[8]) };
         // (Raw: a flag of 1 in both kinds of view.)
         let element = if stride > 0 {
@@ -2192,6 +2208,36 @@ mod tests {
         }
         assert_eq!(views.index.len(), 1 + 4 + 20);
         assert_eq!(views.ownerless.len(), queued, "no queue without a cap");
+    }
+
+    /// lucia: without the folding (`VICTORY_PLACED_NO_FOLD`) a buffer view's
+    /// first element and address stay as given, its width the resource's;
+    /// the padding is cleared all the same, so differing padding is still one
+    /// shape, and only views at other offsets differ.
+    #[test]
+    fn without_folding_offsets_stay_apart_and_padding_is_still_cleared() {
+        let resource = |junk: u32| -> [u32; 14] { [1, junk, 0, 0, 0x1_0000, 0, 1, 0x10001, 0, 1, 0, 1, 0, junk ^ 0x5a5a] };
+        let desc = |junk: u32, first: u32| -> [u32; 16] {
+            let mut d = [0u32; 16];
+            d[..10].copy_from_slice(&[0x27, 1, 0x1688, junk, first, 0, 17, 0, 1, junk.rotate_left(7)]);
+            (d[10], d[11]) = (0x7771_0000, 0xd);
+            d[12] = 0x16;
+            d
+        };
+        let mut seen = Vec::new();
+        for n in 0..100u32 {
+            let (r, d) = normal_placed_folding(false, resource(n.wrapping_mul(0x9e37_79b9)), desc(n.wrapping_mul(0x85eb_ca6b), n % 7), false);
+            assert_eq!((d[10], d[11]), (0x7771_0000, 0xd), "the address as given");
+            assert_eq!((d[4], d[5], d[6]), (n % 7, 0, 17), "the first element as given");
+            assert_eq!((r[1], r[13], r[4], d[3], d[9]), (0, 0, 0x1_0000, 0, 0), "padding cleared, the resource's width");
+            seen.push((r, d));
+        }
+        seen.sort();
+        seen.dedup();
+        assert_eq!(seen.len(), 7, "one shape for each offset");
+        // Folded (pre.4), the first element goes into the address.
+        let (r, d) = normal_placed_folding(false, resource(1), desc(1, 3), true);
+        assert_eq!((d[4], u64::from(d[10]) | u64::from(d[11]) << 32, r[4]), (0, 0xd_7771_0000 + 3 * 4, 17 * 4));
     }
 
     /// The leak of run 65: a title that writes constant buffer views and

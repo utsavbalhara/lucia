@@ -67,6 +67,13 @@ pub struct Switch {
 /// Every lucia switch.
 pub const SWITCHES: &[Switch] = &[
     Switch {
+        var: "VICTORY_PLACED_NO_FOLD",
+        group: Some((Group::Fixes, "1")),
+        default: None,
+        shader: false,
+        what: "a placed buffer view's first element is not folded into its address: clothing and caps no longer swap for single frames in cutscenes (trustno1-coder/VIctory-NVIDIA 64d4931)",
+    },
+    Switch {
         var: "VICTORY_TEARING",
         group: Some((Group::Cpu, "1")),
         default: None,
