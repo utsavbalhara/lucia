@@ -9,9 +9,11 @@ on:
 permissions:
   contents: read
 
+# lucia: every commit gets its own run (a public repository's minutes are free),
+# so each change is checked on Windows by itself.
 concurrency:
-  group: ci-${{ github.ref }}
-  cancel-in-progress: true
+  group: ci-${{ github.sha }}
+  cancel-in-progress: false
 
 env:
   CARGO_TERM_COLOR: always
