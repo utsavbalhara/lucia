@@ -21,6 +21,12 @@ use super::xasync::{E_INVALIDARG, E_NOTIMPL};
 use super::xgameruntime::{HRESULT, S_OK};
 use crate::{HleExport, HleModule};
 
+// lucia: PS5 pads (DualSense, DualSense Edge) read straight from HID, over USB
+// or Bluetooth (trustno1-coder/VIctory-NVIDIA 025abd3, by Blitzball996, from
+// AnyXboxX's VIctory copy; `VICTORY_DUALSENSE`).
+#[cfg(any(windows, test))]
+mod dualsense;
+
 /// The documented errors.
 pub const DEVICE_DISCONNECTED: HRESULT = 0x838A_0001_u32 as i32;
 pub const DEVICE_NOT_FOUND: HRESULT = 0x838A_0002_u32 as i32;
@@ -1370,10 +1376,14 @@ mod host {
         empty_until: [Option<Instant>; PADS],
         /// The mouse's velocity (counts a second) and when it was last read.
         mouse: (f32, f32, Option<Instant>),
+        /// lucia: the input of this poll, and the HID connection owning each
+        /// slot (`dualsense`).
+        pads: [Option<PadState>; PADS],
+        hid_slots: [Option<u64>; PADS],
     }
 
-    impl Source for Host {
-        fn pad(&mut self, slot: usize) -> Option<PadState> {
+    impl Host {
+        fn xinput(&mut self, slot: usize) -> Option<PadState> {
             if self.empty_until[slot].is_some_and(|until| Instant::now() < until) {
                 return None;
             }
@@ -1384,8 +1394,20 @@ mod host {
                 return None;
             }
             self.empty_until[slot] = None;
+            Some(convert(&state.Gamepad))
+        }
+    }
+
+    impl Source for Host {
+        fn pad(&mut self, slot: usize) -> Option<PadState> {
+            // XInput first; HID PS5 pads take the slots XInput leaves free
+            // (`VICTORY_DUALSENSE`; off: XInput alone, as before).
+            if slot == 0 {
+                let xinput = std::array::from_fn(|slot| self.xinput(slot));
+                self.pads = super::dualsense::slots(super::dualsense::mode(), xinput, &mut self.hid_slots, super::dualsense::pads);
+            }
             #[allow(unused_mut)]
-            let mut pad = convert(&state.Gamepad);
+            let mut pad = self.pads[slot]?;
             // The scripted keys (`VICTORY_KEYS`) also press the first
             // pad's buttons, by the stand-in pad's table: with a real pad
             // connected the stand-in is not there, and a title that listens

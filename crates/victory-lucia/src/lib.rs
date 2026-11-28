@@ -67,6 +67,13 @@ pub struct Switch {
 /// Every lucia switch.
 pub const SWITCHES: &[Switch] = &[
     Switch {
+        var: "VICTORY_DUALSENSE",
+        group: None,
+        default: Some("auto"),
+        shader: false,
+        what: "PS5 pads (DualSense, Edge) read from HID over USB or Bluetooth in the slots XInput leaves free; 1 both, 0 off (trustno1-coder/VIctory-NVIDIA 025abd3)",
+    },
+    Switch {
         var: "VICTORY_SKIP_BINK",
         group: None,
         default: None,
