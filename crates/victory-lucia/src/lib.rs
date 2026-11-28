@@ -67,6 +67,20 @@ pub struct Switch {
 /// Every lucia switch.
 pub const SWITCHES: &[Switch] = &[
     Switch {
+        var: "VICTORY_MEMORY_CACHE_US",
+        group: Some((Group::Cpu, "1000")),
+        default: None,
+        shader: false,
+        what: "a reading of the card's memory this many microseconds old is given again instead of two more QueryVideoMemoryInfo calls (lucia)",
+    },
+    Switch {
+        var: "VICTORY_CARD_ROOM_FOR_TARGETS_MB",
+        group: Some((Group::Memory, "1536")),
+        default: None,
+        shader: false,
+        what: "VRAM the texture queue leaves for render targets not made yet (pre.4's switch, 3072 when unset; froceurd-ai/foxhound bc79840be's 6 GB profile: 1536)",
+    },
+    Switch {
         var: "VICTORY_SLOT_EVICT",
         group: Some((Group::Memory, "1")),
         default: None,

@@ -488,6 +488,21 @@ fn count_memory_queries() -> bool {
     *ON.get_or_init(|| victory_lucia::on("VICTORY_MEMORY_QUERIES"))
 }
 
+/// lucia: how old (us) a reading of the card's memory may be and still be
+/// given again (`VICTORY_MEMORY_CACHE_US`, the cpu group: 1000; 0 or unset:
+/// every call asks, as pre.4). About 20 places ask, some once per texture
+/// upload (`resource.rs`, tiled uploads) or per buffer made ahead
+/// (`ahead.rs`), each with two `QueryVideoMemoryInfo` calls into the
+/// system; what they decide moves by megabytes a second, not a millisecond.
+/// (`VICTORY_MEMORY_QUERIES` counts the asks left.)
+fn memory_cache_us() -> u64 {
+    static US: OnceLock<u64> = OnceLock::new();
+    *US.get_or_init(|| victory_lucia::number("VICTORY_MEMORY_CACHE_US").unwrap_or(0).min(100_000))
+}
+
+/// The last reading and when it was taken; a busy lock means ask the system.
+static MEMORY_CACHE: Mutex<Option<(std::time::Instant, [u64; 4])>> = Mutex::new(None);
+
 /// The number of the newest submission begun, and of the newest of which all
 /// before it have finished too.
 pub(crate) fn submissions() -> (u64, u64) {
@@ -10757,9 +10772,28 @@ impl Host {
     /// PC's memory shared with the card (where the system moves what does
     /// not fit on the card).
     pub(crate) fn video_memory(&self) -> Option<[u64; 4]> {
+        // lucia (`VICTORY_MEMORY_CACHE_US`, the cpu group): a reading this
+        // recent is given again instead of asking the system twice more.
+        let cache = memory_cache_us();
+        if cache > 0
+            && let Some(reading) = MEMORY_CACHE.try_lock().ok().and_then(|c| c.filter(|(at, _)| at.elapsed().as_micros() < u128::from(cache)).map(|(_, r)| r))
+        {
+            return Some(reading);
+        }
         if count_memory_queries() {
             MEMORY_QUERIES.fetch_add(1, Ordering::Relaxed);
         }
+        let reading = self.video_memory_asked()?;
+        if cache > 0
+            && let Ok(mut c) = MEMORY_CACHE.try_lock()
+        {
+            *c = Some((std::time::Instant::now(), reading));
+        }
+        Some(reading)
+    }
+
+    /// [`Host::video_memory`], asked of the system.
+    fn video_memory_asked(&self) -> Option<[u64; 4]> {
         let adapter = self.adapter.as_ref()?;
         let mut own = DXGI_QUERY_VIDEO_MEMORY_INFO::default();
         let mut shared = DXGI_QUERY_VIDEO_MEMORY_INFO::default();

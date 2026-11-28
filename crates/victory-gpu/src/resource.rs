@@ -1922,8 +1922,11 @@ pub(crate) fn targets_room_kept() -> u64 {
     use std::sync::atomic::{AtomicU64, Ordering::Relaxed};
     static MOST: std::sync::OnceLock<u64> = std::sync::OnceLock::new();
     let most = *MOST.get_or_init(|| {
-        std::env::var("VICTORY_CARD_ROOM_FOR_TARGETS_MB")
-            .ok()
+        // lucia: read through `victory_lucia`, so the memory group can make it
+        // 1536 (froceurd-ai/foxhound bc79840be's 6 GB profile; the 3,072
+        // default was measured at 1440p, where targets took 2.1-2.9 GB, and a
+        // Series S frame draws far fewer pixels). Unset: as pre.4.
+        victory_lucia::get("VICTORY_CARD_ROOM_FOR_TARGETS_MB")
             .and_then(|v| v.trim().parse::<u64>().ok())
             .map_or(3072 << 20, |mb| mb.min(8192) << 20)
     });
