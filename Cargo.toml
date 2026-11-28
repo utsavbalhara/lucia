@@ -22,6 +22,8 @@ victory-shader = { path = "crates/victory-shader" }
 victory-formats = { path = "crates/victory-formats" }
 victory-pipeline = { path = "crates/victory-pipeline" }
 victory-game = { path = "crates/victory-game" }
+# lucia: the switches of the changes taken in (crates/victory-lucia).
+victory-lucia = { path = "crates/victory-lucia" }
 
 # External crates
 anyhow = "1.0.104"

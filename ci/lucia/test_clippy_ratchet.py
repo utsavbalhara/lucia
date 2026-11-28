@@ -25,8 +25,10 @@ def message(file, line, code, level="warning"):
 
 
 class Ratchet(unittest.TestCase):
-    def write(self, lines):
+    def write(self, lines, finished=True):
         f = tempfile.NamedTemporaryFile("w", delete=False, suffix=".json")
+        if finished:
+            lines = lines + [json.dumps({"reason": "build-finished", "success": True})]
         f.write("\n".join(lines) + "\n")
         f.close()
         self.addCleanup(os.unlink, f.name)
@@ -69,6 +71,10 @@ class Ratchet(unittest.TestCase):
     def test_a_hard_error_without_a_code_fails(self):
         base = self.baseline([])
         self.assertEqual(clippy_ratchet.main(["x", self.write([message("a.rs", 5, None, level="error")]), base]), 1)
+
+    def test_cargo_that_never_built_fails(self):
+        base = self.baseline([message("a.rs", 1, "dead_code")])
+        self.assertEqual(clippy_ratchet.main(["x", self.write([], finished=False), base]), 1)
 
     def test_windows_paths_match_baseline_paths(self):
         base = self.baseline([message("crates/x/src/a.rs", 1, "dead_code")])
