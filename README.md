@@ -1,21 +1,54 @@
-# foxhound
+# lucia
 
-A fork of [VIctory](https://github.com/Marvisak/VIctory), a compatibility layer that runs an Xbox Series title
-natively on Windows from files **you** supply. foxhound is tuned for **NVIDIA RTX** GPUs: DLSS Super Resolution and
-DLSS Frame Generation in place of the title's own upscaling, the Series X profile at a native 2560x1440, and fewer
-stalls at scene cuts.
+**lucia is [foxhound](https://github.com/readmet3xt-lab/foxhound) 0.2.0-pre.5 by readmet3xt-lab, plus the fixes
+and changes foxhound does not have yet, for small NVIDIA cards.** It is aimed at a 6 GB laptop GPU (RTX 4050
+Laptop) on the Series S ("1080p class") profile, where the CPU that submits frames is the limit.
+
+foxhound is a fork of [VIctory](https://github.com/Marvisak/VIctory), a compatibility layer that runs an Xbox
+Series title natively on Windows from files **you** supply. foxhound is tuned for **NVIDIA RTX** GPUs: DLSS Super
+Resolution and DLSS Frame Generation in place of the title's own upscaling, the Series X profile at a native
+2560x1440, and fewer stalls at scene cuts. Almost all of the code here is foxhound's and VIctory's.
 
 > **This repository contains no game files, code or assets.** You need your own legally obtained copy of the
-> title. foxhound is not affiliated with or endorsed by the title's developer or publisher, nor by NVIDIA.
-> See [docs/asset-policy.md](docs/asset-policy.md).
+> title. lucia and foxhound are not affiliated with or endorsed by the title's developer or publisher, nor by
+> NVIDIA. See [docs/asset-policy.md](docs/asset-policy.md).
+
+## What lucia adds
+
+foxhound's decisions stand: where foxhound covers something, lucia uses foxhound's way and keeps its defaults.
+lucia follows each foxhound release. What it adds, each change behind a switch and credited to its author in
+[LUCIA.md](LUCIA.md):
+
+- **17 fixes without a switch** for crashes, leaks, races and overflows, from the authors of
+  trustno1-coder/VIctory-NVIDIA and tiadiff/VIctory-NVIDIA-LowStutter.
+- **On by default:** TV, phone-call and reverb audio; PS5 pads over USB and Bluetooth; a cap on a RAM leak; the
+  F3 numbers panel in release builds (hidden until F3); the frame-time spread in the log.
+- **Groups, off unless asked for** (`VICTORY_LUCIA=memory,cpu,gpu,fixes`, or one at a time):
+  - `memory`: command allocators, idle lists and spare chunks given back; packed indirect budgets; idle texture
+    copies let go under VRAM pressure (skornuta's memory stack, by way of VIctory-NVIDIA).
+  - `cpu`: frames shown at once (tearing); card-memory readings reused for 1 ms; a slow pipeline waited for
+    once, not every frame.
+  - `gpu`: the skinning passes that only feed ray tracing left out (edsuuu/VI-BR-PORT).
+  - `fixes`: no clothing or caps swapping for single frames in cutscenes.
+- **Your choice:** render scale below the output, Bink movies skipped, the water's tiled light left out, two
+  shader switches for NVIDIA.
+- **`VICTORY_LUCIA=off`** turns every lucia change off: foxhound pre.5 plus the fixes without a switch.
+
+**Nothing in lucia has been measured on the laptop yet.** `lucia-ab.ps1`, in the download, runs lucia's groups
+against untouched foxhound on the same scene and prints one table.
+
+The rest of this README is foxhound's, with lucia's downloads and links. Its numbers are foxhound's author's,
+from one PC.
 
 ## Quick start: the ready-made program
 
 No tools, no build, no AI assistant. You need your own copy of the title and about 10 minutes.
 
-1. Download `foxhound-windows-x64.zip` from the [latest release](https://github.com/readmet3xt-lab/foxhound/releases)
-   and unpack it anywhere. It holds `Foxhound.exe` (the launcher), `victory.exe` (the layer), a README and the
-   licence. Nothing of the title and nothing of NVIDIA's is in it.
+1. Download `lucia-windows-x64.zip` from the [latest release](https://github.com/utsavbalhara/lucia/releases)
+   and unpack it anywhere. It holds `Foxhound.exe` (foxhound's launcher), `victory.exe` (the layer), a README,
+   the licence, `LUCIA.md` and `lucia-ab.ps1`. Nothing of the title and nothing of NVIDIA's is in it. The same
+   release has `foxhound-pre5-windows-x64.zip`, untouched foxhound pre.5 built the same way, to compare against.
+   lucia's switches go in the launcher's "Further switches" box, one `NAME=value` a line.
 2. Start `Foxhound.exe`. Windows may warn about an unknown publisher (the programs are not signed): "More info",
    then "Run anyway". The release notes give each file's SHA-256, and you can build both programs yourself
    (below).
@@ -61,11 +94,11 @@ You need about 30 minutes and 10 GB of free disk space.
 
    Close the window and open a new one, so that `git` and `cargo` are found.
 
-2. **Get foxhound and build the release folder** (10-15 minutes the first time):
+2. **Get lucia and build the release folder** (10-15 minutes the first time):
 
    ```powershell
-   git clone https://github.com/readmet3xt-lab/foxhound
-   cd foxhound
+   git clone https://github.com/utsavbalhara/lucia
+   cd lucia
    .\scripts\build-launcher.ps1 -Package
    ```
 
@@ -271,7 +304,8 @@ executable in it is used; the launcher asks for the folder only.
 you play (see *Quick start*): judge the second run. (2) The switch set matters: started with plain `victory run`
 or another fork's script, most of what makes this fork fast is off. The launcher sets all of it. (3) Under 32 GB
 of RAM or under 12 GB of VRAM the Series X profile swaps: choose "1080p class". If it is still slow, open an
-issue with the newest file of `%LOCALAPPDATA%\foxhound\logs` (launcher: "Logs").
+issue (on lucia for a lucia build, on [foxhound](https://github.com/readmet3xt-lab/foxhound/issues) for foxhound's
+own) with the newest file of `%LOCALAPPDATA%\foxhound\logs` (launcher: "Logs").
 
 **Where do I get the title?** From your own console and your own purchase. No game files are here, none are
 linked, and requests for them are closed without an answer.
@@ -297,8 +331,8 @@ linked, and requests for them are closed without an answer.
 ## Build
 
 ```powershell
-git clone https://github.com/readmet3xt-lab/foxhound
-cd foxhound
+git clone https://github.com/utsavbalhara/lucia
+cd lucia
 cargo build --release --locked -p victory
 ```
 
@@ -369,7 +403,7 @@ The NVIDIA driver keeps its compiled pipelines **per program path**: a build run
 ## Switches worth knowing
 
 Every `VICTORY_...` switch is described in a comment where the code reads it. The launcher's full set is in
-`scripts/play-foxhound.ps1`; these are the ones foxhound added or changed:
+`scripts/play-foxhound.ps1`; these are the ones foxhound added or changed (lucia's are in [LUCIA.md](LUCIA.md)):
 
 | Switch | Launcher | What |
 |---|---|---|
@@ -414,13 +448,34 @@ Every `VICTORY_...` switch is described in a comment where the code reads it. Th
 
 ## Contributing
 
-Issues and pull requests are welcome. Never attach or commit anything from the game: files, dumps, shader dumps
+Issues and pull requests are welcome. A fault that untouched foxhound shows too belongs to
+[foxhound](https://github.com/readmet3xt-lab/foxhound/issues). Never attach or commit anything from the game: files, dumps, shader dumps
 or extracted data. Describe faults technically. `cargo xtask policy` (also the pre-commit hook in `.githooks/`)
 checks the asset policy.
 
 ## Credits
 
-A tree of other people's work with more on top. This repository starts from one commit; the history of the work
+lucia is other people's work. First of all:
+
+- **[foxhound](https://github.com/readmet3xt-lab/foxhound) by readmet3xt-lab** and the people it credits below:
+  everything lucia starts from, and the decisions it follows.
+
+lucia's own additions come from these authors; [LUCIA.md](LUCIA.md) names the commit of each, and the
+commits keep their authors:
+
+- **[trustno1-coder/VIctory-NVIDIA](https://github.com/trustno1-coder/VIctory-NVIDIA)** and its contributors:
+  the audio convolutions, PS5 pads, the RAM-leak cap, tearing, the F3 panel and frame-time spread, the
+  clothing-swap fix, the NVIDIA thread counter, pool statistics, Bink skipping, and the fixes by cccw,
+  CuteBooty, krofty, illuminatedfellow, fxceless, Damokles2, uiliannn, Maraco91, Diego Casares, DexNom, Sinan
+  Mutlu and DiosET3RN0.
+- **skornuta's memory stack** (allocator trim, packed budgets, slot eviction), taken from VIctory-NVIDIA's
+  GPL-3.0 copy.
+- **[edsuuu/VI-BR-PORT](https://github.com/edsuuu/VI-BR-PORT)**: the skinning passes left out for ray tracing.
+- **[froceurd-ai/foxhound](https://github.com/froceurd-ai/foxhound)**: render scale and the frame-timings file.
+- **[tiadiff/VIctory-NVIDIA-LowStutter](https://github.com/tiadiff/VIctory-NVIDIA-LowStutter)**: fewer allocations
+  on the submit path, and waiting once for a slow pipeline.
+
+foxhound's own credits follow. A tree of other people's work with more on top. This repository starts from one commit; the history of the work
 before it is in the projects named here, whose authors wrote most of this code.
 
 - **[VIctory](https://github.com/Marvisak/VIctory)** by Marvisak and its contributors: the loader, the runtime
@@ -447,6 +502,7 @@ before it is in the projects named here, whose authors wrote most of this code.
 
 ## What is and is not here
 
+- This section is foxhound's and holds for lucia the same way.
 - **No part of the title is in this repository or its releases**: no files, code, shaders, textures, audio,
   screenshots or footage, and no links to any of them. The places the image patches change are checked against
   the length and BLAKE3 hash of the stock bytes, not against copies of them; shader identifiers in the code are
@@ -460,5 +516,5 @@ before it is in the projects named here, whose authors wrote most of this code.
 
 ## License
 
-GPL-3.0-or-later, as VIctory. See [LICENSE](LICENSE); the one file that is not covered is named in
+GPL-3.0-or-later, as VIctory and foxhound. See [LICENSE](LICENSE); the one file that is not covered is named in
 [docs/asset-policy.md](docs/asset-policy.md).
