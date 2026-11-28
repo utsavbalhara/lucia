@@ -67,6 +67,13 @@ pub struct Switch {
 /// Every lucia switch.
 pub const SWITCHES: &[Switch] = &[
     Switch {
+        var: "VICTORY_SKIP_BINK",
+        group: None,
+        default: None,
+        shader: false,
+        what: "skip the title's Bink movies: 1 the ones that play once (logos, intro), all the looping ones too (trustno1-coder/VIctory-NVIDIA e31f474, after fxceless/victory-fork #613)",
+    },
+    Switch {
         var: "VICTORY_THREAD_TICKET",
         group: None,
         default: None,
