@@ -67,6 +67,13 @@ pub struct Switch {
 /// Every lucia switch.
 pub const SWITCHES: &[Switch] = &[
     Switch {
+        var: "VICTORY_OWNERLESS_VIEWS",
+        group: None,
+        default: Some("1048576"),
+        shader: false,
+        what: "at most this many table entries of views no resource releases; the oldest go stale (trustno1-coder/VIctory-NVIDIA 89fd936): a backstop against the long-session RAM leak",
+    },
+    Switch {
         var: "VICTORY_DSP_CONVOLVE",
         group: None,
         default: Some("1"),
