@@ -30,7 +30,7 @@ param(
     [string]$Pre4,
     [string]$LauncherLog,
     [int]$Seconds = 180,
-    [string[]]$Runs = @('pre4', 'off', 'defaults', 'memory', 'cpu', 'gpu', 'shaders', 'all'),
+    [string[]]$Runs = @('pre4', 'off', 'defaults', 'memory', 'cpu', 'gpu', 'fixes', 'shaders', 'all'),
     [string]$Bisect,
     [string]$Out = (Join-Path $env:USERPROFILE 'lucia-ab'),
     [switch]$NoWarmUp,
@@ -64,13 +64,38 @@ function LauncherSwitches([string]$line) {
     $sw = @{}
     $at = $line.IndexOf('switches: ')
     if ($at -lt 0) { throw "not a launcher log line: $line" }
-    foreach ($part in ($line.Substring($at + 10).Trim() -split ' ')) {
-        $eq = $part.IndexOf('=')
-        if ($eq -gt 0) { $sw[$part.Substring(0, $eq)] = $part.Substring($eq + 1) }
+    # Each value runs to the next " VICTORY_X=" or the end: values may hold spaces
+    # (VICTORY_CONTROLS_FILE under a profile such as C:\Users\Some Name).
+    foreach ($m in [regex]::Matches($line.Substring($at + 10).Trim(), '(VICTORY_[A-Z0-9_]+)=(.*?)(?= VICTORY_[A-Z0-9_]+=|$)')) {
+        $sw[$m.Groups[1].Value] = $m.Groups[2].Value
     }
-    # A previous lucia test's own switches are not the launcher's.
-    foreach ($k in @('VICTORY_LUCIA', 'VICTORY_FRAME_TIMINGS_FILE') + @($ShaderSwitches.Keys)) { $sw.Remove($k) }
+    # A previous lucia test's own switches are not the launcher's; and F1/F2 are the
+    # game's own here (VICTORY_LAUNCHER_KEYS hands them to a launcher that reads the
+    # game's output, which this script does not).
+    foreach ($k in @('VICTORY_LUCIA', 'VICTORY_FRAME_TIMINGS_FILE', 'VICTORY_LAUNCHER_KEYS') + @($ShaderSwitches.Keys)) { $sw.Remove($k) }
     return $sw
+}
+
+# The game's own frame-rate lines, one a second in every build, pre.4's too:
+# "29.1 fps, 34.4 ms/frame (21.0 preparing: ...; 9.8 on the GPU; ...". Of the last
+# $seconds of them: the mean fps, the worst second, and the ms a frame spent
+# preparing submissions and waiting for the GPU (both builds measured the same way).
+function LogSummary([string]$log, [int]$seconds) {
+    if (-not (Test-Path $log)) { return $null }
+    $rx = '(\d+(?:\.\d+)?) fps, (\d+(?:\.\d+)?) ms/frame \((\d+(?:\.\d+)?) preparing:.*?; (\d+(?:\.\d+)?) on the\s+GPU'
+    $seen = @(Select-String -Path $log -Pattern $rx | ForEach-Object { $_.Matches[0] })
+    if ($seen.Count -eq 0) { return $null }
+    $last = @($seen | Select-Object -Last ([Math]::Max(1, $seconds)))
+    $fps = @($last | ForEach-Object { [double]$_.Groups[1].Value })
+    $prep = @($last | ForEach-Object { [double]$_.Groups[3].Value })
+    $gpu = @($last | ForEach-Object { [double]$_.Groups[4].Value })
+    return [pscustomobject]@{
+        seconds = $last.Count
+        fps = [Math]::Round(($fps | Measure-Object -Average).Average, 2)
+        worst_second_fps = [Math]::Round(($fps | Measure-Object -Minimum).Minimum, 1)
+        preparing_ms = [Math]::Round(($prep | Measure-Object -Average).Average, 1)
+        gpu_wait_ms = [Math]::Round(($gpu | Measure-Object -Average).Average, 1)
+    }
 }
 
 # The summary of one run's CSV (frame,interval_us,queued_pipelines,vram_budget_mb,vram_used_mb):
@@ -143,8 +168,19 @@ if ($SelfTest) {
         # Only the last 2 seconds: 46 frames (5 of 100 ms, 45 of 40 ms would be 2.3 s).
         $last = Summarize $csv 2
         if ($last.frames -lt 40 -or $last.frames -gt 50 -or $last.seconds -gt 2.0) { throw "window $($last.frames) frames, $($last.seconds) s" }
-        $env1 = LauncherSwitches '# launcher 1.0; card: NVIDIA GeForce RTX 4050 Laptop GPU 6 GB; console=series-s; display=fullscreen; switches: VICTORY_AMBIENT=0.8 VICTORY_LUCIA=memory VICTORY_THIN=1 VICTORY_VRAM_BUDGET_MB=6144'
+        $env1 = LauncherSwitches '# launcher 1.0; card: NVIDIA GeForce RTX 4050 Laptop GPU 6 GB; console=series-s; display=fullscreen; switches: VICTORY_AMBIENT=0.8 VICTORY_CONTROLS_FILE=C:\Users\Some Name\AppData\Local\foxhound\controls.json VICTORY_LAUNCHER_KEYS=1 VICTORY_LUCIA=memory VICTORY_THIN=1 VICTORY_VRAM_BUDGET_MB=6144'
         if ($env1.VICTORY_THIN -ne '1' -or $env1.VICTORY_VRAM_BUDGET_MB -ne '6144' -or $env1.ContainsKey('VICTORY_LUCIA')) { throw 'launcher switches' }
+        if ($env1.VICTORY_CONTROLS_FILE -ne 'C:\Users\Some Name\AppData\Local\foxhound\controls.json') { throw "a path with a space: '$($env1.VICTORY_CONTROLS_FILE)'" }
+        if ($env1.ContainsKey('VICTORY_LAUNCHER_KEYS')) { throw 'launcher keys kept' }
+        $game = Join-Path $dir 'game.log'
+        $glines = @()
+        foreach ($f in @(30.0, 28.5, 12.0, 29.5)) {
+            $glines += "2026-11-28T10:00:00.000Z  INFO victory_gpu::host: $f fps, $([Math]::Round(1000 / $f, 1)) ms/frame (21.0 preparing: copies 1.0 ms 2.0 MB, textures 0.5 ms 1.0 MB; 9.5 on the GPU; 0.4 copying back 0.1 MB), 4000 draws/frame"
+        }
+        Set-Content -Path $game -Value $glines -Encoding ascii
+        $ls = LogSummary $game 3
+        if ($ls.seconds -ne 3 -or $ls.fps -ne 23.33 -or $ls.worst_second_fps -ne 12 -or $ls.preparing_ms -ne 21 -or $ls.gpu_wait_ms -ne 9.5) { throw "log summary $($ls | Out-String)" }
+        if ($null -ne (LogSummary (Join-Path $dir 'none.log') 3)) { throw 'a missing log summarised' }
         $log = Join-Path $dir 'run.log'
         Set-Content -Path $log -Encoding ascii -Value @(
             'lucia: VICTORY_LUCIA groups [gpu]',
@@ -234,16 +270,20 @@ function One([string]$name, [string]$build, [string]$exeDir, [hashtable]$adds, [
     Stop-Victory $s
     if (-not $counted) { "   warm-up done (not counted)"; return }
     $sum = if (Test-Path $csv) { Summarize $csv $Seconds } else { $null }
+    $ls = LogSummary $log $Seconds
     $trouble = Trouble $log
     if ($crashed -and -not $trouble) { $trouble = "the game ended by itself (exit $($s.process.ExitCode))" }
     $row = [pscustomobject]@{
         run = $name; build = $build
+        # From the game's own frame-rate line (pre.4 and lucia alike).
+        log_fps = $ls.fps; worst_second = $ls.worst_second_fps; preparing_ms = $ls.preparing_ms; gpu_wait_ms = $ls.gpu_wait_ms
+        # From the frame CSV (lucia's builds only).
         fps = $sum.fps; low1_fps = $sum.low1_fps; median_ms = $sum.median_ms; longest_ms = $sum.longest_ms
         vram_peak_mb = $sum.vram_peak_mb; vram_budget_mb = $sum.vram_budget_mb; frames = $sum.frames
         trouble = $trouble; log = $log
     }
     $results.Add($row)
-    "   fps $($row.fps), 1% low $($row.low1_fps), longest $($row.longest_ms) ms, VRAM $($row.vram_peak_mb)/$($row.vram_budget_mb) MB $(if ($trouble) { "; TROUBLE: $trouble" })"
+    "   log: $($row.log_fps) fps (worst second $($row.worst_second)), preparing $($row.preparing_ms) ms, waiting for the GPU $($row.gpu_wait_ms) ms; CSV: fps $($row.fps), 1% low $($row.low1_fps), longest $($row.longest_ms) ms, VRAM $($row.vram_peak_mb)/$($row.vram_budget_mb) MB $(if ($trouble) { "; TROUBLE: $trouble" })"
 }
 
 function WarmUp([string]$build, [string]$exeDir) {
@@ -253,19 +293,26 @@ function WarmUp([string]$build, [string]$exeDir) {
 }
 
 if ($Bisect) {
-    # The group's switches, from the newest log of its run, then each half on its own (set by
-    # themselves: VICTORY_LUCIA is left unset).
-    $groupLog = Get-ChildItem $Out -Filter "$Bisect-*.log" | Sort-Object Name | Select-Object -Last 1 -ExpandProperty FullName
-    if (-not $groupLog) { throw "no log of a '$Bisect' run in ${Out}: run it first" }
-    $all = GroupSwitches $groupLog $Bisect
+    if ($Bisect -eq 'all') { throw "'all' is every group at once: run the groups one at a time (-Runs memory,cpu,gpu,fixes,shaders), then bisect the one that fails" }
+    # The group's switches, from the newest log of its run (the shader switches: their
+    # own list), then each half on its own (set by themselves: VICTORY_LUCIA unset).
+    if ($Bisect -eq 'shaders') {
+        $all = [ordered]@{}
+        foreach ($k in $ShaderSwitches.Keys) { $all[$k] = $ShaderSwitches[$k] }
+    } else {
+        $groupLog = Get-ChildItem $Out -Filter "$Bisect-*.log" | Sort-Object Name | Select-Object -Last 1 -ExpandProperty FullName
+        if (-not $groupLog) { throw "no log of a '$Bisect' run in ${Out}: run it first" }
+        $all = GroupSwitches $groupLog $Bisect
+    }
     if ($all.Count -lt 2) { throw "the '$Bisect' run's log names $($all.Count) switch(es), nothing to split" }
     $names = @($all.Keys)
     $half = [int][Math]::Ceiling($names.Count / 2)
-    WarmUp 'lucia' $Lucia
+    $build = if ($Bisect -eq 'shaders') { 'lucia-shaders' } else { 'lucia' }
+    WarmUp $build $Lucia
     foreach ($part in @(@($names[0..($half - 1)]), @($names[$half..($names.Count - 1)]))) {
         $adds = @{}
         foreach ($n in $part) { $adds[$n] = $all[$n] }
-        One ("$Bisect-half-" + ($part -join '+').Replace('VICTORY_', '')) 'lucia' $Lucia $adds $true
+        One ("$Bisect-half-" + ($part -join '+').Replace('VICTORY_', '')) $build $Lucia $adds $true
     }
 } else {
     foreach ($run in $Runs) {
@@ -283,7 +330,9 @@ if ($Bisect) {
 }
 
 ''
-$results | Format-Table run, build, fps, low1_fps, median_ms, longest_ms, vram_peak_mb, vram_budget_mb, trouble -AutoSize
+$results | Format-Table run, build, log_fps, worst_second, preparing_ms, gpu_wait_ms, fps, low1_fps, longest_ms, vram_peak_mb, vram_budget_mb, trouble -AutoSize
+'log_fps .. gpu_wait_ms: the game''s own frame-rate line, the same in both builds. fps .. vram: lucia''s frame CSV (none for pre4).'
+'preparing well above gpu_wait: the CPU is the limit; the other way round: the card is.'
 $summary = Join-Path $Out ('summary-{0:yyyyMMdd-HHmmss}.csv' -f (Get-Date))
 $results | Export-Csv -NoTypeInformation $summary
 "table saved: $summary"
