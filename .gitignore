@@ -76,3 +76,6 @@
 *.swp
 Thumbs.db
 .DS_Store
+
+# lucia: Python bytecode of ci/lucia scripts
+__pycache__/
