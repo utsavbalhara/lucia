@@ -67,6 +67,20 @@ pub struct Switch {
 /// Every lucia switch.
 pub const SWITCHES: &[Switch] = &[
     Switch {
+        var: "VICTORY_VRAM_HEADROOM_MB",
+        group: Some((Group::Memory, "384")),
+        default: None,
+        shader: false,
+        what: "no new texture block or speculative texture unless the card's use stays this far under its budget; idle copies go first past it (froceurd-ai/foxhound bc79840be)",
+    },
+    Switch {
+        var: "VICTORY_TEXTURE_BLOCK_MB",
+        group: Some((Group::Memory, "32")),
+        default: None,
+        shader: false,
+        what: "texture blocks of 16 or 32 MiB instead of 64, so a small card gets more back after loading (froceurd-ai/foxhound bc79840be)",
+    },
+    Switch {
         var: "VICTORY_FRAME_TIMINGS_FILE",
         group: None,
         default: None,

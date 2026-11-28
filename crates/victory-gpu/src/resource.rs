@@ -2266,7 +2266,13 @@ pub(crate) fn let_go_idle() {
     static KEEP: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
     let keep = *KEEP
         .get_or_init(|| !matches!(std::env::var("VICTORY_TEXTURE_KEEP").as_deref(), Ok("0") | Ok("1")));
+    // lucia: past the budget less `VICTORY_VRAM_HEADROOM_MB`, idle texture
+    // copies nothing names go first, up to 128 MiB a pass (their source stays
+    // in title memory; a last reference still protects a copy). From
+    // froceurd-ai/foxhound bc79840be. 0 without the headroom.
+    let pressure = crate::pool::texture_pressure(memory);
     let (idle_ms, most) = match memory {
+        Some(_) if pressure > 0 => (8_000, pressure.min(128 << 20)),
         Some([budget, used, ..]) if keep => {
             let used = used.saturating_sub(crate::pool::texture_room())
                 + crate::shadow::card_room_kept()
@@ -2363,6 +2369,9 @@ pub(crate) fn let_go_idle() {
     SWEPT_US[0].fetch_add(1, Relaxed);
     SWEPT_US[1].fetch_add(began.elapsed().as_micros() as u64, Relaxed);
     SWEPT_US[2].fetch_max(began.elapsed().as_micros() as u64, Relaxed);
+    if went > 0 && pressure > 0 {
+        tracing::info!(copies = went, mib = bytes >> 20, "lucia: retired idle texture copies under VRAM pressure");
+    }
     if went > 0 {
         crate::host::trail(|| {
             format!(
@@ -2753,6 +2762,16 @@ fn host_texture_as(
             )
         }
     } else {
+        // lucia: a speculative texture's allocation of its own, where the
+        // pool had no piece, must not go past the headroom either.
+        if fills(desc)
+            && crate::pool::defer_texture_growth(|| {
+                // SAFETY: `d` is the valid host description used below.
+                unsafe { host.device.GetResourceAllocationInfo(0, &[std::mem::transmute_copy::<_, D3D12_RESOURCE_DESC>(&d)]) }.SizeInBytes
+            })
+        {
+            return None;
+        }
         // SAFETY: the description has the host layout (checked size, same
         // fields); the out pointer is ours.
         unsafe {
