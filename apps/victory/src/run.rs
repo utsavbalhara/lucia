@@ -158,7 +158,21 @@ pub fn run(
     // patched image goes to a folder of its own, beside the stock one.
     let render_1080p = std::env::var("VICTORY_RENDER_1080P").as_deref() == Ok("1");
     let native_1440p = render_1080p || std::env::var("VICTORY_NATIVE_1440P").as_deref() == Ok("1");
-    let images = if native_1440p {
+    // lucia: the scene at `VICTORY_RENDER_SCALE` of the output through the
+    // title's temporal renderer (Series S, no upscaler; froceurd-ai/foxhound
+    // bc79840be). Not in any group: lower resolution is the user's choice.
+    let render_scale = victory_lucia::get("VICTORY_RENDER_SCALE");
+    let images = if let Some(scale) = render_scale {
+        anyhow::ensure!(
+            matches!(console, Console::SeriesS) && !native_1440p && upscaler.is_none(),
+            "VICTORY_RENDER_SCALE needs the Series S profile, no 1440p output and no DLSS or upscaler"
+        );
+        let scale = native_1440p::render_scale(&scale)?;
+        native_1440p::prepare_temporal_scale(&mut prepared, scale)
+            .map_err(|e| if victory_game::identify(&hash).is_some() { e } else { e.context(changed_copy(exe)) })?;
+        println!("display        the title's output, scene at {scale} through its temporal renderer (VICTORY_RENDER_SCALE)");
+        cfg.cache_subdir(&format!("images/temporal-{:08x}", scale.to_bits()))?
+    } else if native_1440p {
         anyhow::ensure!(matches!(console, Console::SeriesX), "1440p output needs the Series X profile");
         if upscaler.is_some() && render_1080p {
             println!("display        VICTORY_RENDER_1080P is left out: VICTORY_DLSS_MODE sets the scene's size");
