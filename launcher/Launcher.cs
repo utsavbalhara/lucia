@@ -416,6 +416,11 @@ namespace Foxhound
             "VICTORY_FRAME_INTERVAL_MS", "VICTORY_RECORD", "VICTORY_LOG", "VICTORY_GAME_DIR", "VICTORY_LEVELS_ON_DEMAND", "VICTORY_RIPE_BLOCKS",
             "VICTORY_AMBIENT", "VICTORY_AMBIENT_AIR", "VICTORY_AMBIENT_SPECULAR", "VICTORY_DISPLAY", "VICTORY_LAUNCHER_KEYS", "VICTORY_CONTROLS_FILE",
             "VICTORY_PLACED_ORDER", "VICTORY_FRAMEGEN_FRAMES", "VICTORY_DATA_DIR", "VICTORY_GAMERTAG",
+            // lucia: its group switch and every lucia switch that does not change a translation
+            // (crates/victory-lucia, SWITCHES; a test there holds this list to the table).
+            "VICTORY_LUCIA", "VICTORY_DSP_CONVOLVE", "VICTORY_DUALSENSE", "VICTORY_FRAME_SPREAD", "VICTORY_FRAME_TIMINGS_FILE",
+            "VICTORY_LUCIA_PANEL", "VICTORY_MEMORY_QUERIES", "VICTORY_OWNERLESS_VIEWS", "VICTORY_PLACED_NO_FOLD",
+            "VICTORY_POOL_STATS", "VICTORY_RENDER_SCALE", "VICTORY_SKIP_BINK", "VICTORY_TEARING", "VICTORY_WATER_LIGHT",
         };
 
         public static bool SeriesS(Store s) { return s.Get("resolution", "1440") == "1080"; }
